@@ -33,6 +33,8 @@ const en = {
     add: "Add", added: "Added", remove: "Remove", more: "Load more", county: "County", typeStatus: "Type status",
     dataset: "Dataset", hasMedia: "Has image", open: "Open in ISLAND", reset: "Reset text",
     upstreamDown: "Specimen API unreachable: {{msg}}", clearFilters: "Clear filters",
+    titleRefs: "Cited in title", titleSummary: "{{n}} cited · {{found}} found · {{missing}} missing",
+    found: "Found in ISLAND", missing: "Not found in ISLAND", ambiguous: "{{n}} records match in ISLAND", missingShort: "not found", dragHint: "Drag to reorder; text is editable",
   },
   img: {
     picked: "Picked images ({{n}})", source: "Source", inat: "iNaturalist", taieol: "TaiEOL",

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth";
+import Logo from "../components/Logo";
 
 export default function Login() {
   const { t, i18n } = useTranslation();
@@ -29,7 +30,7 @@ export default function Login() {
   return (
     <div className="login">
       <form className="card login-card" onSubmit={submit}>
-        <h1>🌿 {t("app.name")}</h1>
+        <h1><Logo size={40} /></h1>
         <p className="muted">{t("app.tagline")}</p>
         {mode === "signup" && (
           <label>{t("auth.name")}<input value={name} onChange={(e) => setName(e.target.value)} /></label>

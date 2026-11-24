@@ -10,6 +10,7 @@ import ItemPanel from "../components/ItemPanel";
 import Preview from "../components/Preview";
 import PubSettings from "../components/PubSettings";
 import KeysEditor from "../components/KeysEditor";
+import Icon from "../components/Icon";
 
 const EXPORTS = [
   ["docx", "Word (.docx)"], ["pdf", "PDF"], ["pdf2", "PDF — journal"], ["pdf3", "PDF — journal compact"],
@@ -70,29 +71,28 @@ export default function Editor() {
   };
 
   return (
-    <div className={`editor ${panel !== "none" ? "with-side" : ""}`}>
+    <div className="editor">
       <div className="editor-head">
-        <Link to="/" className="muted small">← {t("editor.back")}</Link>
+        <Link to="/" className="back-link"><Icon name="back" /> {t("editor.back")}</Link>
         <h1 className="pub-h1">{p.title}</h1>
-        <span className="muted small hide-sm">{p.author} · ns {p.namespace_id}</span>
-        <div className="spacer" />
-        <select value={p.status} onChange={(e) => status.mutate(e.target.value)} aria-label="status">
+        <select className={`status-select st-${p.status}`} value={p.status} onChange={(e) => status.mutate(e.target.value)} aria-label="status">
           {["draft", "review", "done"].map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
         </select>
+        <div className="spacer" />
         <button className="btn" onClick={() => sync.mutate()} disabled={sync.isPending}>
-          ⟳ {sync.isPending ? t("editor.syncing") : t("editor.sync")}
+          <Icon name="sync" /> {sync.isPending ? t("editor.syncing") : t("editor.sync")}
         </button>
         <button className={`btn ${panel === "settings" ? "on" : ""}`} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
-          {t("editor.literatures")}
+          <Icon name="book" /> {t("editor.literatures")}
         </button>
         <button className={`btn ${panel === "keys" ? "on" : ""}`} onClick={() => setPanel(panel === "keys" ? "none" : "keys")}>
-          {t("editor.keys")}
+          <Icon name="key" /> {t("editor.keys")}
         </button>
         <button className={`btn ${panel === "preview" ? "on" : ""}`} onClick={() => setPanel(panel === "preview" ? "none" : "preview")}>
-          {panel === "preview" ? t("editor.hidePreview") : t("editor.preview")}
+          <Icon name="eye" /> {panel === "preview" ? t("editor.hidePreview") : t("editor.preview")}
         </button>
         <div className="popover-wrap">
-          <button className="btn primary" onClick={() => setExportOpen(!exportOpen)}>⇩ {t("editor.export")}</button>
+          <button className="btn primary" onClick={() => setExportOpen(!exportOpen)}><Icon name="download" /> {t("editor.export")}</button>
           {exportOpen && (
             <div className="popover right">
               {EXPORTS.map(([f, label]) => (
@@ -104,8 +104,13 @@ export default function Editor() {
       </div>
       {msg && <div className="flash" onClick={() => setMsg("")}>{msg} ✕</div>}
 
+      <div className={`editor-body ${panel !== "none" ? "with-side" : ""}`}>
+
       <aside className="names">
-        <input className="filter" placeholder={t("editor.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <label className="filter search-box">
+          <Icon name="search" />
+          <input type="search" placeholder={t("editor.filter")} aria-label={t("editor.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        </label>
         {filter ? (
           <div>{shown.map((i) => <NameRow key={i.id} i={i} on={i.id === current} onClick={() => nav(`/p/${p.id}/i/${i.id}`)} />)}</div>
         ) : (
@@ -127,6 +132,7 @@ export default function Editor() {
           {panel === "keys" && <KeysEditor pub={p} />}
         </aside>
       )}
+      </div>
     </div>
   );
 }
@@ -144,9 +150,11 @@ function NameRow({ i, on, onClick, handle }: { i: ItemSummary; on: boolean; onCl
         </span>
         {i.common_names && <span className="name-common">{i.common_names.split("|")[0]}</span>}
       </button>
-      <span className="counts" title="specimens · images">
-        <span className={i.n_specimens ? "c on" : "c"}>⊞{i.n_specimens}</span>
-        <span className={i.n_images ? "c on" : "c"}>▣{i.n_images}</span>
+      <span className="counts" title="synonyms · specimens · images">
+        {i.n_synonyms > 0 && <span className="c">syn {i.n_synonyms} · </span>}
+        <span className={i.n_specimens ? "c on" : "c"}>sp {i.n_specimens}</span>
+        <span className="c"> · </span>
+        <span className={i.n_images ? "c on" : "c"}>img {i.n_images}</span>
       </span>
     </div>
   );

@@ -7,6 +7,8 @@ from ..models import Item, ItemImage, ItemSpecimen
 from ..schemas import ImagePick, ItemOut, ItemPatch, RevertIn, SpecimenPick
 from ..sources import inat, taicol, taieol, tbia
 from ..sources.http import UpstreamError
+from ..specimen_refs import parse_title_refs
+from ..text import name_from_usage
 from .deps import get_item, item_out, search_names, upstream
 
 router = APIRouter(prefix="/api/items", tags=["items"])
@@ -85,6 +87,27 @@ def specimen_facets(item: Item = Depends(get_item), q: str | None = None,
         return tbia.facets(names or search_names(item), q)
     except UpstreamError as e:
         raise upstream(e)
+
+
+@router.get("/{item_id}/title-specimens")
+def title_specimens(item: Item = Depends(get_item)):
+    """Type sheets cited in the item's and its synonyms' usage text
+    ("(KYO [00022300]; isotype: TI [02621])"), each with ISLAND's hit count."""
+    groups = [{"source": "accepted", "synonym_id": None, "name": item.scientific_name,
+               "refs": parse_title_refs(item.usage_text)}]
+    groups += [{"source": "synonym", "synonym_id": s.id, "name": name_from_usage(s.usage_text),
+                "refs": parse_title_refs(s.usage_text)} for s in item.synonyms]
+    groups = [g for g in groups if g["refs"]]
+    unique = list({r["ref"]: (r["code"], r["number"]) for g in groups for r in g["refs"]}.values())
+    try:
+        counts = tbia.catalog_matches(unique)
+    except UpstreamError as e:
+        raise upstream(e)
+    for g in groups:
+        for r in g["refs"]:
+            r["n"] = counts.get(r["ref"], 0)
+            r["link"] = tbia.catalog_link(r["ref"])
+    return {"groups": groups}
 
 
 @router.put("/{item_id}/specimens", response_model=ItemOut)

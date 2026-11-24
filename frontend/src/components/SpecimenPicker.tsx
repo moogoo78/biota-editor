@@ -4,6 +4,8 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { Facets, Item, Occurrence, OccurrencePage, Specimen } from "../api/types";
 import { SortableList } from "./Sortable";
+import TitleSpecimenCheck from "./TitleSpecimenCheck";
+import Icon from "./Icon";
 import { useItemSave } from "./useItemSave";
 
 const PAGE = 50;
@@ -70,10 +72,15 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
 
   return (
     <div className="picker">
-      <section className="picked">
-        <h3>{t("spec.picked", { n: picks.length })} {save.isPending && <span className="muted small">…</span>}</h3>
+      <TitleSpecimenCheck item={item} />
+      <section className="picked-section">
+        <div className="section-head">
+          <h3>{t("spec.picked", { n: picks.length })}</h3>
+          <span className="muted small">{save.isPending ? "…" : picks.length > 1 ? t("spec.dragHint") : ""}</span>
+        </div>
         {save.error && <div className="error small">{(save.error as Error).message}</div>}
-        {picks.length === 0 && <div className="muted small">{t("spec.none")}</div>}
+        {picks.length === 0 ? <div className="muted small">{t("spec.none")}</div> : (
+        <div className="picked">
         <SortableList items={picks} getId={(p) => p.occurrence_id} onChange={commit}
           render={(p, i, handle) => (
             <div className="pick-row">
@@ -84,10 +91,12 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
                   onChange={(e) => setPicks(picks.map((x, j) => (j === i ? { ...x, display_text: e.target.value } : x)))}
                   onBlur={() => { if (p.display_text !== item.specimens.find((s) => s.occurrence_id === p.occurrence_id)?.display_text) save.mutate(picks); }} />
               </div>
-              {p.link && <a className="btn ghost small" href={p.link} target="_blank" rel="noreferrer" title={t("spec.open")}>↗</a>}
+              {p.link && <a className="btn ghost small link-btn" href={p.link} target="_blank" rel="noreferrer" title={t("spec.open")}>ISLAND <Icon name="external" size={14} /></a>}
               <button className="btn ghost small danger" onClick={() => commit(picks.filter((x) => x.occurrence_id !== p.occurrence_id))}>{t("spec.remove")}</button>
             </div>
           )} />
+        </div>
+        )}
       </section>
 
       <section className="candidates">
@@ -102,7 +111,8 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
               {item.search_names.map((n, i) => (
                 <button key={n} className={`chip ${names.includes(n) ? "on" : ""}`} title={i === 0 ? "accepted" : "synonym"}
                   onClick={() => setNames(names.includes(n) ? names.filter((x) => x !== n) : [...names, n])}>
-                  <i>{n}</i>{i > 0 && <span className="muted"> syn.</span>}
+                  {names.includes(n) && <Icon name="check" size={14} stroke={2.5} />}
+                  <i>{n}</i>{i > 0 && <span className="chip-sub"> syn.</span>}
                 </button>
               ))}
             </div>
@@ -133,7 +143,7 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
           </div>
         )}
 
-        {res.error && <div className="error">{t("spec.upstreamDown", { msg: (res.error as Error).message })}</div>}
+        {res.error && <div className="notice">{t("spec.upstreamDown", { msg: (res.error as Error).message })}</div>}
         {res.isLoading && enabled && <div className="muted">{t("common.loading")}</div>}
         {res.data && <div className="muted small">{t("spec.total", { n: total })}</div>}
         {res.data && rows.length === 0 && <div className="muted">{t("spec.noResults")}</div>}
@@ -147,7 +157,8 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
                   const on = pickedIds.has(o.id);
                   return (
                     <tr key={o.id} className={on ? "on" : ""}>
-                      <td><button className={`btn small ${on ? "primary" : ""}`} onClick={() => toggle(o)}>{on ? "✓" : "＋"}</button></td>
+                      <td><button className={`pick-box ${on ? "on" : ""}`} onClick={() => toggle(o)} aria-pressed={on}
+                        aria-label={on ? t("spec.remove") : t("spec.add")}><Icon name={on ? "check" : "plus"} stroke={2.5} /></button></td>
                       <td><i>{o.scientific_name}</i></td>
                       <td>{[o.recorded_by, o.record_number].filter(Boolean).join(" ")}</td>
                       <td>{[o.county, o.locality].filter(Boolean).join(" ")}</td>
@@ -155,8 +166,10 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
                       <td>{[o.institution_code, o.catalog_number].filter(Boolean).join(" ")}</td>
                       <td>{o.type_status}</td>
                       <td>
-                        {o.thumbnail && <a href={o.thumbnail} target="_blank" rel="noreferrer" title="image">▣</a>}{" "}
-                        <a href={o.link} target="_blank" rel="noreferrer" title={t("spec.open")}>↗</a>
+                        <span className="row-links">
+                          {o.thumbnail && <a href={o.thumbnail} target="_blank" rel="noreferrer" title="image" aria-label="image"><Icon name="image" /></a>}
+                          <a href={o.link} target="_blank" rel="noreferrer" title={t("spec.open")} aria-label={t("spec.open")}><Icon name="external" /></a>
+                        </span>
                       </td>
                     </tr>
                   );

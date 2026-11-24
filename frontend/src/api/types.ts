@@ -22,6 +22,12 @@ export interface Specimen {
   display_text: string; sort: number; link: string | null;
 }
 
+/** A type sheet cited in a usage text, with ISLAND's hit count. */
+export interface TitleRef { ref: string; code: string; number: string; status: string | null; n: number; link: string }
+export interface TitleSpecimens {
+  groups: { source: "accepted" | "synonym"; synonym_id: number | null; name: string; refs: TitleRef[] }[];
+}
+
 export interface Image {
   id?: number; source: "inat" | "taieol"; source_id: string; url: string; thumb_url: string | null;
   link: string | null; attribution: string | null; license: string | null; caption: string | null;

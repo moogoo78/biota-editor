@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { Notification } from "../api/types";
 import { useAuth } from "../auth";
+import Logo from "./Logo";
+import Icon from "./Icon";
 
 export default function TopBar() {
   const { t, i18n } = useTranslation();
@@ -25,12 +27,14 @@ export default function TopBar() {
 
   return (
     <header className="topbar">
-      <Link to="/" className="brand">🌿 {t("app.name")}</Link>
+      <Link to="/" className="brand" aria-label={t("app.name")}><Logo /></Link>
       <span className="muted small hide-sm">{t("app.tagline")}</span>
       <div className="spacer" />
       <div className="popover-wrap">
-        <button className="btn ghost" onClick={() => setOpen(!open)} aria-expanded={open}>
-          🔔 {unread.length > 0 && <span className="badge">{unread.length}</span>}
+        <button className="btn ghost icon-btn" onClick={() => setOpen(!open)} aria-expanded={open}
+          aria-label={t("notif.title")} title={t("notif.title")}>
+          <Icon name="bell" size={20} />
+          {unread.length > 0 && <span className="badge dot">{unread.length}</span>}
         </button>
         {open && (
           <div className="popover" role="dialog" aria-label={t("notif.title")}>
@@ -49,11 +53,11 @@ export default function TopBar() {
           </div>
         )}
       </div>
-      <button className="btn ghost" onClick={() => i18n.changeLanguage(i18n.language === "zh" ? "en" : "zh")}>
-        {i18n.language === "zh" ? "EN" : "中文"}
+      <button className="btn ghost small" onClick={() => i18n.changeLanguage(i18n.language === "zh" ? "en" : "zh")}>
+        <Icon name="globe" /> {i18n.language === "zh" ? "EN" : "中文"}
       </button>
       <span className="small muted hide-sm">{user?.email}</span>
-      <button className="btn ghost" onClick={logout}>{t("auth.logout")}</button>
+      <button className="btn ghost small link-btn" onClick={logout}><Icon name="logout" /> {t("auth.logout")}</button>
     </header>
   );
 }

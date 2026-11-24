@@ -22,11 +22,11 @@ export default function ItemPanel({ itemId, pubId }: { itemId: number; pubId: nu
   return (
     <div className="item-panel">
       <div className="item-head">
-        <h2><Html html={it.usage_text || it.name_html || it.scientific_name} /></h2>
-        {it.common_names && <div className="muted">{it.common_names.split("|").join("、")}</div>}
-        <div className="small muted">
-          {it.rank && `${it.rank[0]} / ${it.rank[1]} · `}name_id {it.name_id}
+        <div className="item-title">
+          <h2><Html html={it.name_html || it.scientific_name} />{it.name_authors && <> {it.name_authors}</>}</h2>
+          {it.common_names && <span className="muted">{it.common_names.split("|").join("、")}</span>}
         </div>
+        {it.usage_text && <p className="usage small muted"><Html html={it.usage_text} /></p>}
       </div>
       <nav className="tabs" role="tablist">
         {(["text", "specimens", "images"] as Tab[]).map((x) => (
@@ -37,9 +37,11 @@ export default function ItemPanel({ itemId, pubId }: { itemId: number; pubId: nu
           </button>
         ))}
       </nav>
-      {tab === "text" && <ItemText item={it} pubId={pubId} />}
-      {tab === "specimens" && <SpecimenPicker item={it} pubId={pubId} />}
-      {tab === "images" && <ImagePicker item={it} pubId={pubId} />}
+      <div className="tab-body">
+        {tab === "text" && <ItemText item={it} pubId={pubId} />}
+        {tab === "specimens" && <SpecimenPicker item={it} pubId={pubId} />}
+        {tab === "images" && <ImagePicker item={it} pubId={pubId} />}
+      </div>
     </div>
   );
 }

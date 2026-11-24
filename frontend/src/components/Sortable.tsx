@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Icon from "./Icon";
 import {
   DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
 } from "@dnd-kit/core";
@@ -45,7 +46,7 @@ function Row({ id, children }: { id: string; children: (handle: ReactNode) => Re
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 };
   const handle = (
     <button type="button" className="handle" title={t("common.drag")} aria-label={t("common.drag")}
-      {...attributes} {...listeners}>⋮⋮</button>
+      {...attributes} {...listeners}><Icon name="grip" /></button>
   );
   return <div ref={setNodeRef} style={style}>{children(handle)}</div>;
 }

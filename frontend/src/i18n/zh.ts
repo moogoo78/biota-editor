@@ -33,6 +33,8 @@ const zh: Dict = {
     total: "{{n}} 筆", add: "加入", added: "已加入", remove: "移除", more: "載入更多", county: "縣市",
     typeStatus: "模式標本", dataset: "資料集", hasMedia: "有影像", open: "在 ISLAND 開啟",
     reset: "重設文字", upstreamDown: "標本 API 無法連線：{{msg}}", clearFilters: "清除篩選",
+    titleRefs: "標題引用標本", titleSummary: "引用 {{n}} 份 · 找到 {{found}} · 缺 {{missing}}",
+    found: "ISLAND 有此標本", missing: "ISLAND 查無此標本", ambiguous: "ISLAND 有 {{n}} 筆相符", missingShort: "查無", dragHint: "拖曳調整順序，文字可直接修改",
   },
   img: {
     picked: "已選影像（{{n}}）", source: "來源", inat: "iNaturalist", taieol: "臺灣生命大百科",

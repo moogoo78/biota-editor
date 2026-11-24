@@ -1,4 +1,6 @@
 """tbia-specimen-annotation (ISLAND) occurrence API."""
+from urllib.parse import urlencode
+
 from ..config import settings
 from .http import get_json
 
@@ -30,6 +32,21 @@ def search(names: list[str], q: str | None = None, filters: dict | None = None, 
 def facets(names: list[str], q: str | None = None, filters: dict | None = None) -> dict:
     return get_json("tbia", f"{settings.tbia_api}/api/occurrences/facets",
                     _params(names, q, filters or {}))
+
+
+def catalog_matches(refs: list[tuple[str, str]]) -> dict[str, int]:
+    """[(code, number)] -> {"KYO 00022300": n, ...}: ISLAND's per-reference hit
+    counts in one scan. Sent JSTOR style ("KYO [00022300]"), the form ISLAND's
+    parser takes for any number; it answers with "CODE number" refs."""
+    if not refs:
+        return {}
+    rows = get_json("tbia", f"{settings.tbia_api}/api/occurrences/catalog-matches",
+                    {"catalog": "; ".join(f"{c} [{n}]" for c, n in refs)})
+    return {r["ref"]: r["n"] for r in rows or []}
+
+
+def catalog_link(ref: str) -> str:
+    return f"{settings.tbia_web}/explore?{urlencode({'catalog': ref})}"
 
 
 def record_link(occurrence_id: str) -> str:

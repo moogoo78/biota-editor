@@ -3,7 +3,7 @@ from ..models import utcnow
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from ..auth import create_token, current_user, hash_password, verify_password
+from ..auth import create_token, current_user, hash_password, is_legacy_hash, verify_password
 from ..config import settings
 from ..db import get_db
 from ..models import Notification, User
@@ -30,6 +30,9 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.query(User).filter_by(email=body.email.lower()).first()
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
         raise HTTPException(401, "Wrong email or password")
+    if is_legacy_hash(user.password_hash):  # imported from the old Biota app: upgrade to bcrypt
+        user.password_hash = hash_password(body.password)
+        db.commit()
     return TokenOut(token=create_token(user), user=UserOut.model_validate(user))
 
 

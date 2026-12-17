@@ -17,7 +17,8 @@ def fetch_namespace(namespace_id: int) -> dict:
 
 
 def available_namespaces(email: str) -> list[int]:
-    data = get_json("taicol", f"{settings.taicol_api}/user/namespace", {"email": email}, cache=False)
+    data = get_json("taicol", f"{settings.taicol_api}/user/namespace",
+                    {"email": email, "token": settings.taicol_token}, cache=False)
     return [int(x) for x in (data or {}).get("namespaces", [])]
 
 

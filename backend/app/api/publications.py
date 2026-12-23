@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -18,13 +20,24 @@ STATUSES = {"draft", "review", "done"}
 
 @router.get("/namespaces/available")
 def available(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Namespaces this user may import (from TaiCOL), flagged if already imported."""
+    """Namespaces this user may import (from TaiCOL), flagged if already imported.
+    Ones not yet imported are looked up in TaiCOL for their title, author and size."""
     try:
         ids = taicol.available_namespaces(user.email)
     except UpstreamError as e:
         raise upstream(e)
-    imported = {p.namespace_id: p.id for p in db.query(Publication).filter_by(user_id=user.id)}
-    return [{"namespace_id": i, "publication_id": imported.get(i)} for i in ids]
+    imported = {p.namespace_id: p for p in db.query(Publication).filter_by(user_id=user.id)}
+    todo = [i for i in ids if i not in imported]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        info = dict(zip(todo, pool.map(taicol.namespace_summary, todo)))
+    out = []
+    for i in ids:
+        if (p := imported.get(i)) is not None:
+            out.append({"namespace_id": i, "publication_id": p.id, "title": p.title,
+                        "author": p.author, "n_names": len(p.items), "updated_at": None})
+        else:
+            out.append({"namespace_id": i, "publication_id": None, **info[i]})
+    return out
 
 
 @router.post("/publications/import", response_model=ImportOut)

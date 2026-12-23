@@ -29,3 +29,22 @@ def test_login_upgrades_legacy_hash_to_bcrypt():
         h = db.query(User).filter_by(email="old@example.org").one().password_hash
     assert h.startswith("$2")
     assert client.post("/api/auth/login", json={"email": "old@example.org", "password": "s3cret-pw"}).status_code == 200
+
+
+def test_available_lists_titles_and_import_state(client, auth, taicol_ok, payload, monkeypatch):
+    from app.sources import taicol
+    from app.sources.http import UpstreamError
+
+    def fetch(nid):
+        if nid == 9:
+            raise UpstreamError("taicol", "HTTP 500")
+        return payload
+    monkeypatch.setattr(taicol, "available_namespaces", lambda email: [7, 8, 9])
+    monkeypatch.setattr(taicol, "fetch_namespace", fetch)
+    assert client.post("/api/publications/import", json={"namespace_id": 7}, headers=auth).status_code == 200
+
+    rows = {r["namespace_id"]: r for r in client.get("/api/namespaces/available", headers=auth).json()}
+    assert rows[7]["publication_id"] and rows[7]["title"] == payload["title"]
+    assert rows[8]["publication_id"] is None
+    assert rows[8]["title"] == payload["title"] and rows[8]["n_names"] == len(payload["group"])
+    assert rows[9]["publication_id"] is None and rows[9]["title"] is None  # TaiCOL failure doesn't break the list

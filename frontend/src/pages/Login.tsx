@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 
-export default function Login() {
+export default function Login({ initialMode = "login" }: { initialMode?: "login" | "signup" }) {
   const { t, i18n } = useTranslation();
   const { login, signup } = useAuth();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -30,7 +31,7 @@ export default function Login() {
   return (
     <div className="login">
       <form className="card login-card" onSubmit={submit}>
-        <h1><Logo size={40} /></h1>
+        <h1><Link to="/" className="brand" aria-label="BiotaEditor"><Logo size={40} /></Link></h1>
         <p className="muted">{t("app.tagline")}</p>
         {mode === "signup" && (
           <label>{t("auth.name")}<input value={name} onChange={(e) => setName(e.target.value)} /></label>

@@ -16,6 +16,16 @@ def fetch_namespace(namespace_id: int) -> dict:
     return data
 
 
+def namespace_summary(namespace_id: int) -> dict:
+    """{title, author, n_names, updated_at} for listing; empty values if TaiCOL can't serve it."""
+    try:
+        d = fetch_namespace(namespace_id)
+    except UpstreamError:
+        return {"title": None, "author": None, "n_names": None, "updated_at": None}
+    return {"title": d.get("title"), "author": d.get("author"),
+            "n_names": len(d.get("group") or []), "updated_at": d.get("updated_at")}
+
+
 def available_namespaces(email: str) -> list[int]:
     data = get_json("taicol", f"{settings.taicol_api}/user/namespace",
                     {"email": email, "token": settings.taicol_token}, cache=False)

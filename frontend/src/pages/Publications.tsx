@@ -5,7 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { PublicationSummary } from "../api/types";
 
-interface Available { namespace_id: number; publication_id: number | null }
+interface Available {
+  namespace_id: number; publication_id: number | null;
+  title: string | null; author: string | null; n_names: number | null; updated_at: string | null;
+}
 interface ImportOut { publication_id: number; status: string; counts: Record<string, number> }
 
 export default function Publications() {
@@ -22,9 +25,10 @@ export default function Publications() {
     <main className="page">
       <div className="row between">
         <h1>{t("pubs.title")}</h1>
-        <button className="btn primary" onClick={() => setShowImport(true)}>＋ {t("pubs.import")}</button>
+        <button className="btn" onClick={() => setShowImport(true)}>＋ {t("pubs.importById")}</button>
       </div>
       {showImport && <ImportDialog onClose={() => setShowImport(false)} />}
+      <NamespacePanel />
       {pubs.isLoading && <p className="muted">{t("common.loading")}</p>}
       {pubs.error && <p className="error">{t("common.error", { msg: (pubs.error as Error).message })}</p>}
       {pubs.data?.length === 0 && <p className="muted">{t("pubs.empty")}</p>}
@@ -51,6 +55,81 @@ export default function Publications() {
         ))}
       </div>
     </main>
+  );
+}
+
+/** The user's TaiCOL namespaces not imported yet: pick some, or import them all. */
+function NamespacePanel() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const avail = useQuery({ queryKey: ["available"], queryFn: () => api.get<Available[]>("/namespaces/available"), retry: 0 });
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const todo = (avail.data || []).filter((a) => !a.publication_id);
+
+  const run = async (ids: number[]) => {
+    setErrors([]);
+    setBusy({ done: 0, total: ids.length });
+    const errs: string[] = [];
+    for (const [n, id] of ids.entries()) {
+      try { await api.post<ImportOut>("/publications/import", { namespace_id: id }); }
+      catch (x) { errs.push(`${id}: ${(x as Error).message}`); }
+      setBusy({ done: n + 1, total: ids.length });
+      qc.invalidateQueries({ queryKey: ["publications"] });
+    }
+    setErrors(errs);
+    setPicked(new Set());
+    setBusy(null);
+    qc.invalidateQueries({ queryKey: ["available"] });
+  };
+  const toggle = (id: number) => setPicked((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+
+  if (avail.isLoading) return <div className="card ns-panel muted small">{t("pubs.loadingNs")}</div>;
+  if (avail.error) return <div className="card ns-panel muted small">{t("pubs.loadAvailable")}</div>;
+  if (!todo.length && !errors.length) return null;
+
+  return (
+    <section className="card ns-panel">
+      <div className="row between wrap gap">
+        <div>
+          <h2>{t("pubs.available")}</h2>
+          <div className="muted small">{t("pubs.notImported", { n: todo.length })}</div>
+        </div>
+        <div className="row gap">
+          <button className="btn" disabled={!!busy || picked.size === 0} onClick={() => run([...picked])}>
+            {t("pubs.importSelected", { n: picked.size })}
+          </button>
+          <button className="btn primary" disabled={!!busy || !todo.length} onClick={() => run(todo.map((a) => a.namespace_id))}>
+            {busy ? t("pubs.importing", busy) : t("pubs.importAll", { n: todo.length })}
+          </button>
+        </div>
+      </div>
+      <ul className="ns-list">
+        {todo.map((a) => (
+          <li key={a.namespace_id}>
+            <label className="row gap">
+              <input type="checkbox" checked={picked.has(a.namespace_id)} disabled={!!busy}
+                onChange={() => toggle(a.namespace_id)} />
+              <span className="grow">
+                <b>{a.title || t("pubs.untitled")}</b>
+                <span className="muted small">
+                  {" "}· ns {a.namespace_id}
+                  {a.n_names != null && <> · {t("pubs.items", { n: a.n_names })}</>}
+                  {a.author && <> · {a.author}</>}
+                  {a.updated_at && <> · {a.updated_at.slice(0, 10)}</>}
+                </span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {errors.map((e) => <div key={e} className="error small">{e}</div>)}
+    </section>
   );
 }
 

@@ -46,7 +46,7 @@ export interface PublicationSummary {
   synced_at: string | null; published_at: string | null; updated_at: string; n_items: number;
 }
 
-export interface Publication extends PublicationSummary { n_unlicensed: number; literatures: Literature[]; items: ItemSummary[] }
+export interface Publication extends PublicationSummary { edited_fields: ("title" | "author")[]; n_unlicensed: number; literatures: Literature[]; items: ItemSummary[] }
 
 /** A row from ISLAND /api/occurrences, decorated by the BiotaEditor proxy. */
 export interface Occurrence {

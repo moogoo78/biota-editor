@@ -141,6 +141,7 @@ class PublicationSummary(ORM):
 
 
 class PublicationOut(PublicationSummary):
+    edited_fields: list[str] = []
     n_unlicensed: int = 0  # photos the public pages leave out
     literatures: list[LiteratureOut] = []
     items: list[ItemSummary] = []

@@ -71,6 +71,8 @@ class Publication(Base, TimestampMixin):
     synced_at: Mapped[Optional[datetime]] = mapped_column()
     # set while the checklist is on the public web pages; independent of status
     published_at: Mapped[Optional[datetime]] = mapped_column()
+    # title/author changed here; a TaiCOL sync leaves them alone
+    edited_fields: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
 
     user: Mapped[User] = relationship(back_populates="publications")
     literatures: Mapped[list["PublicationLiterature"]] = relationship(

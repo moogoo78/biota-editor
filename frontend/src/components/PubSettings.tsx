@@ -17,23 +17,43 @@ export default function PubSettings({ pub }: { pub: Publication }) {
   const [lits, setLits] = useState<Row[]>(() => rows(pub));
   useEffect(() => { setTitle(pub.title); setAuthor(pub.author); setLits(rows(pub)); }, [pub.id, pub.synced_at]); // eslint-disable-line
 
+  const done = (p: Publication) => {
+    qc.setQueryData(["publication", pub.id], p);
+    qc.invalidateQueries({ queryKey: ["preview", pub.id] });
+    qc.invalidateQueries({ queryKey: ["publications"] });
+  };
+
   const save = useMutation({
     mutationFn: async () => {
       await api.put(`/publications/${pub.id}/literatures`,
         lits.filter((l) => l.citation.trim()).map((l) => ({ reference_id: l.reference_id, citation: l.citation })));
       return api.patch<Publication>(`/publications/${pub.id}`, { title, author });
     },
-    onSuccess: (p) => {
-      qc.setQueryData(["publication", pub.id], p);
-      qc.invalidateQueries({ queryKey: ["preview", pub.id] });
-      qc.invalidateQueries({ queryKey: ["publications"] });
-    },
+    onSuccess: (p) => { setTitle(p.title); setAuthor(p.author); done(p); },
   });
+  const revert = useMutation({
+    mutationFn: (field: "title" | "author") => api.post<Publication>(`/publications/${pub.id}/revert`, { fields: [field] }),
+    onSuccess: (p, field) => { (field === "title" ? setTitle : setAuthor)(p[field]); done(p); },
+  });
+  const field = (f: "title" | "author", value: string, set: (v: string) => void) => (
+    <div className="pub-field">
+      <div className="row between">
+        <label htmlFor={`pub-${f}`}>{t(`editor.${f}`)}</label>
+        {pub.edited_fields.includes(f) && (
+          <span className="small">
+            <span className="pill warn">{t("text.edited")}</span>{" "}
+            <button className="link" disabled={revert.isPending} onClick={() => revert.mutate(f)}>{t("text.revert")}</button>
+          </span>
+        )}
+      </div>
+      <input id={`pub-${f}`} value={value} onChange={(e) => set(e.target.value)} />
+    </div>
+  );
 
   return (
     <div className="settings">
-      <label>{t("editor.title")}<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label>{t("editor.author")}<input value={author} onChange={(e) => setAuthor(e.target.value)} /></label>
+      {field("title", title, setTitle)}
+      {field("author", author, setAuthor)}
       <h3>{t("editor.literatures")}</h3>
       <SortableList items={lits} getId={(l) => l._k} onChange={setLits}
         render={(l, i, handle) => (
@@ -50,6 +70,7 @@ export default function PubSettings({ pub }: { pub: Publication }) {
         <button className="btn primary" disabled={save.isPending} onClick={() => save.mutate()}>{t("editor.save")}</button>
       </div>
       {save.isSuccess && <div className="muted small">{t("editor.saved")}</div>}
+      {revert.error && <div className="error small">{(revert.error as Error).message}</div>}
       {save.error && <div className="error small">{(save.error as Error).message}</div>}
     </div>
   );

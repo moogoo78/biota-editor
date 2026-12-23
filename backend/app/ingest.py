@@ -43,10 +43,18 @@ def _set_literatures(pub: Publication, data: dict) -> None:
             reference_id=lit.get("reference_id"), citation=lit.get("citation") or "", sort=i + 1))
 
 
+def source_heading(pub: Publication, data: dict) -> dict[str, str]:
+    """TaiCOL's title and author for the publication."""
+    return {"title": data.get("title") or f"namespace {pub.namespace_id}",
+            "author": data.get("author") or ""}
+
+
 def apply_namespace(db: Session, pub: Publication, data: dict) -> dict:
     """Upsert ``pub`` from a /biota payload. Returns counts."""
-    pub.title = data.get("title") or pub.title or f"namespace {pub.namespace_id}"
-    pub.author = data.get("author") or pub.author or ""
+    for k, v in source_heading(pub, data).items():
+        # a sync that brings no title/author keeps the one there is
+        if k not in (pub.edited_fields or []) and (data.get(k) or not getattr(pub, k)):
+            setattr(pub, k, v)
     pub.source_data = data
     pub.synced_at = utcnow()
     _set_literatures(pub, data)

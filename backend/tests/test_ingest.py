@@ -73,6 +73,34 @@ def test_sync_keeps_picks_and_edits(client, auth, pub_id, taicol_ok, payload):
     assert reverted["note"] == "upstream note" and reverted["edited_fields"] == []
 
 
+def test_sync_keeps_edited_title_and_author(client, auth, pub_id, taicol_ok, payload):
+    url = f"/api/publications/{pub_id}"
+
+    def sync(**heading):
+        taicol_ok["payload"] = {**payload, **heading}
+        client.post(f"{url}/sync", headers=auth)
+        return client.get(url, headers=auth).json()
+
+    # the settings form sends both; only the changed one counts as edited
+    p = client.patch(url, headers=auth, json={"title": "臺灣小檗屬植物", "author": payload["author"]}).json()
+    assert p["edited_fields"] == ["title"]
+    p = sync(title="T2", author="A2")
+    assert (p["title"], p["author"]) == ("臺灣小檗屬植物", "A2")
+
+    p = client.patch(url, headers=auth, json={"author": "Me"}).json()
+    assert p["edited_fields"] == ["author", "title"]
+    p = sync(title="T3", author="A3")
+    assert (p["title"], p["author"]) == ("臺灣小檗屬植物", "Me")
+
+    p = client.post(f"{url}/revert", headers=auth, json={"fields": ["title"]}).json()
+    assert (p["title"], p["author"], p["edited_fields"]) == ("T3", "Me", ["author"])
+    assert sync(title="T4")["title"] == "T4"
+    # an emptied title goes back to TaiCOL's, as does typing TaiCOL's own
+    client.patch(url, headers=auth, json={"title": "X"})
+    p = client.patch(url, headers=auth, json={"title": " ", "status": "review"}).json()
+    assert (p["title"], p["status"], p["edited_fields"]) == ("T4", "review", ["author"])
+
+
 def test_reorder_and_literatures(client, auth, pub_id):
     items = client.get(f"/api/publications/{pub_id}", headers=auth).json()["items"]
     ids = [i["id"] for i in items][::-1]

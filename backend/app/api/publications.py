@@ -5,10 +5,10 @@ from sqlalchemy.orm import Session
 
 from ..auth import current_user
 from ..db import get_db
-from ..ingest import apply_namespace, import_namespace
+from ..ingest import apply_namespace, import_namespace, source_heading
 from ..models import Item, Publication, PublicationLiterature, User, utcnow
 from ..schemas import (ImportIn, ImportOut, LiteratureIn, LiteratureOut, OrderIn, PublicationOut,
-                       PublicationPatch, PublicationSummary)
+                       PublicationPatch, PublicationSummary, RevertIn)
 from ..sources import taicol
 from ..sources.http import UpstreamError
 from .deps import get_pub, pub_out, pub_summary, upstream
@@ -68,8 +68,31 @@ def patch_publication(body: PublicationPatch, pub: Publication = Depends(get_pub
     vals = body.model_dump(exclude_unset=True)
     if "status" in vals and vals["status"] not in STATUSES:
         raise HTTPException(422, f"status must be one of {sorted(STATUSES)}")
+    taicol_values = source_heading(pub, pub.source_data or {})
+    edited = set(pub.edited_fields or [])
     for k, v in vals.items():
+        if k in taicol_values:
+            v = (v or "").strip()
+            if k == "title" and not v:  # a checklist needs one: back to TaiCOL's
+                v = taicol_values[k]
+            if v == taicol_values[k]:
+                edited.discard(k)
+            elif v != getattr(pub, k):
+                edited.add(k)
         setattr(pub, k, v)
+    pub.edited_fields = sorted(edited)
+    db.commit()
+    return pub_out(pub)
+
+
+@router.post("/publications/{pub_id}/revert", response_model=PublicationOut)
+def revert_publication(body: RevertIn, pub: Publication = Depends(get_pub), db: Session = Depends(get_db)):
+    """Restore title/author to TaiCOL's and let future syncs update them again."""
+    taicol_values = source_heading(pub, pub.source_data or {})
+    for k in body.fields:
+        if k in taicol_values:
+            setattr(pub, k, taicol_values[k])
+    pub.edited_fields = [k for k in pub.edited_fields or [] if k not in body.fields]
     db.commit()
     return pub_out(pub)
 

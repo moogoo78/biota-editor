@@ -10,6 +10,7 @@ import ItemPanel from "../components/ItemPanel";
 import Preview from "../components/Preview";
 import PubSettings from "../components/PubSettings";
 import KeysEditor from "../components/KeysEditor";
+import PublishMenu from "../components/PublishMenu";
 import Icon from "../components/Icon";
 
 const EXPORTS = [
@@ -91,6 +92,7 @@ export default function Editor() {
         <button className={`btn ${panel === "preview" ? "on" : ""}`} onClick={() => setPanel(panel === "preview" ? "none" : "preview")}>
           <Icon name="eye" /> {panel === "preview" ? t("editor.hidePreview") : t("editor.preview")}
         </button>
+        <PublishMenu pub={p} />
         <div className="popover-wrap">
           <button className="btn primary" onClick={() => setExportOpen(!exportOpen)}><Icon name="download" /> {t("editor.export")}</button>
           {exportOpen && (

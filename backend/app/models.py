@@ -69,6 +69,8 @@ class Publication(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(50), default="draft")
     source_data: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON)
     synced_at: Mapped[Optional[datetime]] = mapped_column()
+    # set while the checklist is on the public web pages; independent of status
+    published_at: Mapped[Optional[datetime]] = mapped_column()
 
     user: Mapped[User] = relationship(back_populates="publications")
     literatures: Mapped[list["PublicationLiterature"]] = relationship(

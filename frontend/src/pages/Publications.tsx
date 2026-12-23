@@ -39,6 +39,7 @@ export default function Publications() {
             <div className="muted small">{p.author}</div>
             <div className="row small gap">
               <span className={`pill status-${p.status}`}>{t(`status.${p.status}`)}</span>
+              {p.published_at && <span className="pill on-web">{t("web.on")}</span>}
               <span className="muted">{t("pubs.items", { n: p.n_items })}</span>
               <span className="muted">ns {p.namespace_id}</span>
             </div>

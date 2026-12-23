@@ -63,6 +63,11 @@ def item_out(item: Item) -> ItemOut:
     return out
 
 
+def is_open_license(code: str | None) -> bool:
+    """Creative Commons or public domain; iNaturalist sends nothing for all rights reserved."""
+    return (code or "").lower().startswith(("cc", "publicdomain"))
+
+
 def pub_summary(pub: Publication) -> PublicationSummary:
     s = PublicationSummary.model_validate(pub)
     s.n_items = len(pub.items)
@@ -73,4 +78,5 @@ def pub_out(pub: Publication) -> PublicationOut:
     out = PublicationOut.model_validate(pub)
     out.n_items = len(pub.items)
     out.items = [item_summary(i) for i in pub.items]
+    out.n_unlicensed = sum(not is_open_license(im.license) for i in pub.items for im in i.images)
     return out

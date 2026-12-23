@@ -135,11 +135,13 @@ class PublicationSummary(ORM):
     author: str
     status: str
     synced_at: Optional[datetime]
+    published_at: Optional[datetime]
     updated_at: datetime
     n_items: int = 0
 
 
 class PublicationOut(PublicationSummary):
+    n_unlicensed: int = 0  # photos the public pages leave out
     literatures: list[LiteratureOut] = []
     items: list[ItemSummary] = []
 

@@ -6,8 +6,20 @@ import Login from "./pages/Login";
 import Publications from "./pages/Publications";
 import Editor from "./pages/Editor";
 import Landing from "./pages/Landing";
+import { PublicChecklistPage, PublicItemPage } from "./pages/Public";
 
+/** Published pages are the same for everyone, so they sit outside the sign-in gate. */
 export default function App() {
+  return (
+    <Routes>
+      <Route path="/checklist/:pubId" element={<PublicChecklistPage />} />
+      <Route path="/checklist/:pubId/:itemId" element={<PublicItemPage />} />
+      <Route path="*" element={<EditorApp />} />
+    </Routes>
+  );
+}
+
+function EditorApp() {
   const { user, ready } = useAuth();
   const { t } = useTranslation();
   if (!ready) return <div className="center muted">{t("common.loading")}</div>;

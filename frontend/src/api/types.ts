@@ -43,10 +43,10 @@ export interface Item extends ItemSummary {
 
 export interface PublicationSummary {
   id: number; namespace_id: number; title: string; author: string; status: string;
-  synced_at: string | null; updated_at: string; n_items: number;
+  synced_at: string | null; published_at: string | null; updated_at: string; n_items: number;
 }
 
-export interface Publication extends PublicationSummary { literatures: Literature[]; items: ItemSummary[] }
+export interface Publication extends PublicationSummary { n_unlicensed: number; literatures: Literature[]; items: ItemSummary[] }
 
 /** A row from ISLAND /api/occurrences, decorated by the BiotaEditor proxy. */
 export interface Occurrence {
@@ -94,3 +94,21 @@ export interface PreviewPub {
   items: PreviewItem[];
 }
 export interface Preview { generator: string; generatedAt: string; publications: PreviewPub[] }
+
+// public pages (/checklist/:pubId)
+export interface PublicCard {
+  id: number; rank: [string, string] | null; is_species: boolean;
+  scientific_name: string; name_html: string | null; name_authors: string | null; common_names: string | null;
+  excerpt: string; covers: { url: string; credit: string; specimen: boolean }[];
+}
+export interface PublicChecklist {
+  id: number; title: string; author: string; published_at: string;
+  items: PublicCard[]; keys: IdKey[]; literatures: string[];
+}
+export interface PublicItem extends PublicCard {
+  usage_text: string | null; description: string | null; distribution: string | null; note: string | null;
+  synonyms: string[]; images: Omit<Image, "source_id" | "sort">[];
+  specimens: (Pick<Specimen, "id" | "occurrence_id" | "display_text" | "catalog_number" | "recorded_by" | "record_number"
+    | "locality" | "county" | "institution_code" | "dataset_name" | "event_date" | "type_status" | "link"> & { has_media: boolean })[];
+  checklist_title: string; checklist_author: string; prev: PublicCard | null; next: PublicCard | null;
+}

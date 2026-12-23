@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import auth, export, hooks, items, keys, publications
+from .api import auth, export, hooks, items, keys, public, publications
 from .config import settings
 
 logging.basicConfig(level=logging.INFO)
@@ -13,7 +13,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_crede
                    allow_methods=["*"], allow_headers=["*"],
                    expose_headers=["Content-Disposition"])
 
-for r in (auth, hooks, publications, items, export, keys):
+for r in (auth, hooks, publications, items, export, keys, public):
     app.include_router(r.router)
 
 

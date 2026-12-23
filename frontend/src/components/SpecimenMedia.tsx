@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { SpecimenMedia } from "../api/types";
 import Icon from "./Icon";
 
+/** Where item media is asked: the editor's API, or the public one on published pages. */
+export const MediaBase = createContext("/items");
+
 /** All images of one specimen. ISLAND's list rows only carry the first URL, so
  *  this is asked per record, once its thumbnail scrolls into view. */
 function useSpecimenMedia(itemId: number, occurrenceId: string, enabled = true) {
+  const items = useContext(MediaBase);
   return useQuery({
     queryKey: ["specimen-media", occurrenceId],
-    queryFn: () => api.get<SpecimenMedia>(`/items/${itemId}/specimen-media/${encodeURIComponent(occurrenceId)}`),
+    queryFn: () => api.get<SpecimenMedia>(`${items}/${itemId}/specimen-media/${encodeURIComponent(occurrenceId)}`),
     staleTime: Infinity,
     enabled,
   });
@@ -31,7 +35,7 @@ function useSeen<T extends Element>() {
 /** <img> with `fallback` in its place when the source site fails, and `waiting`
  *  (default: the fallback) behind it until it arrives; some sites never answer.
  *  Give it key={src} so a new image starts clean. */
-function Img({ src, alt, fallback, waiting = fallback }: { src: string; alt: string; fallback: React.ReactNode; waiting?: React.ReactNode }) {
+export function Img({ src, alt, fallback, waiting = fallback }: { src: string; alt: string; fallback: React.ReactNode; waiting?: React.ReactNode }) {
   const [state, setState] = useState<"waiting" | "ok" | "broken">("waiting");
   return (
     <>

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..auth import current_user
 from ..db import get_db
 from ..ingest import apply_namespace, import_namespace
-from ..models import Item, Publication, PublicationLiterature, User
+from ..models import Item, Publication, PublicationLiterature, User, utcnow
 from ..schemas import (ImportIn, ImportOut, LiteratureIn, LiteratureOut, OrderIn, PublicationOut,
                        PublicationPatch, PublicationSummary)
 from ..sources import taicol
@@ -70,6 +70,21 @@ def patch_publication(body: PublicationPatch, pub: Publication = Depends(get_pub
         raise HTTPException(422, f"status must be one of {sorted(STATUSES)}")
     for k, v in vals.items():
         setattr(pub, k, v)
+    db.commit()
+    return pub_out(pub)
+
+
+@router.post("/publications/{pub_id}/publish", response_model=PublicationOut)
+def publish(pub: Publication = Depends(get_pub), db: Session = Depends(get_db)):
+    """Open the public pages (/checklist/{id}). They show the live checklist, not a copy."""
+    pub.published_at = pub.published_at or utcnow()
+    db.commit()
+    return pub_out(pub)
+
+
+@router.post("/publications/{pub_id}/unpublish", response_model=PublicationOut)
+def unpublish(pub: Publication = Depends(get_pub), db: Session = Depends(get_db)):
+    pub.published_at = None
     db.commit()
     return pub_out(pub)
 

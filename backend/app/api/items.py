@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -78,6 +78,15 @@ def specimen_candidates(
         row["display_text"] = tbia.display_text(row)
     res["names"] = [] if q else use
     return res
+
+
+@router.get("/{item_id}/specimen-media/{occurrence_id}", dependencies=[Depends(get_item)])
+def specimen_media(occurrence_id: str = Path(pattern=r"^[\w-]+$")):
+    """Every image of one specimen (candidate rows only carry the first)."""
+    try:
+        return tbia.media(occurrence_id)
+    except UpstreamError as e:
+        raise upstream(e)
 
 
 @router.get("/{item_id}/specimen-facets")

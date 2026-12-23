@@ -61,6 +61,9 @@ export interface Occurrence {
 
 export interface OccurrencePage { total: number; items: Occurrence[]; limit: number; offset: number; names: string[] }
 
+/** Every image of one specimen, from its ISLAND record. */
+export interface SpecimenMedia { images: { url: string; thumb_url: string }[]; license: string | null; rights_holder: string | null }
+
 export interface ImageCandidate {
   source: "inat" | "taieol"; source_id: string; url: string; thumb_url: string; attribution: string;
   license: string; observer: string; link: string; title: string; picked: boolean;

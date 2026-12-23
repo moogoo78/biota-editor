@@ -6,6 +6,7 @@ import type { Facets, Item, Occurrence, OccurrencePage, Specimen } from "../api/
 import { SortableList } from "./Sortable";
 import TitleSpecimenCheck from "./TitleSpecimenCheck";
 import Icon from "./Icon";
+import { SpecimenThumb, SpecimenViewer } from "./SpecimenMedia";
 import { useItemSave } from "./useItemSave";
 
 const PAGE = 50;
@@ -13,6 +14,17 @@ type FacetKey = "county" | "type_status" | "dataset_name";
 const FACETS: [FacetKey, string][] = [["county", "spec.county"], ["type_status", "spec.typeStatus"], ["dataset_name", "spec.dataset"]];
 
 interface Pick { occurrence_id: string; display_text: string; record: Record<string, unknown>; link?: string | null; label: string }
+
+type View = "table" | "gallery";
+const VIEW_KEY = "biotaeditor.specimenView";
+const savedView = (): View => {
+  try { return localStorage.getItem(VIEW_KEY) === "gallery" ? "gallery" : "table"; } catch { return "table"; }
+};
+
+const occLabel = (o: Occurrence) => [
+  o.scientific_name, [o.recorded_by, o.record_number].filter(Boolean).join(" "),
+  [o.institution_code, o.catalog_number].filter(Boolean).join(" "),
+].filter(Boolean).join(" · ");
 
 const fromSaved = (s: Specimen): Pick => ({
   occurrence_id: s.occurrence_id, display_text: s.display_text, record: {}, link: s.link,
@@ -31,6 +43,15 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
   const [sel, setSel] = useState<Record<FacetKey, string[]>>({ county: [], type_status: [], dataset_name: [] });
   const [hasMedia, setHasMedia] = useState(false);
   useEffect(() => { setNames(item.search_names); setSel({ county: [], type_status: [], dataset_name: [] }); }, [item.id]); // eslint-disable-line
+
+  const [view, setView] = useState<View>(savedView);
+  const chooseView = (v: View) => {
+    setView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ }
+  };
+  // the specimen whose images are open; occ is set for candidates, which can be picked from the viewer
+  const [viewing, setViewing] = useState<{ id: string; label: string; link?: string | null; occ?: Occurrence } | null>(null);
+  const openOcc = (o: Occurrence) => setViewing({ id: o.id, label: occLabel(o), link: o.link, occ: o });
 
   const params = {
     ...(mode === "text" ? { q } : { names }),
@@ -85,6 +106,8 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
           render={(p, i, handle) => (
             <div className="pick-row">
               {handle}
+              <SpecimenThumb itemId={item.id} occurrenceId={p.occurrence_id} label={p.label}
+                onOpen={() => setViewing({ id: p.occurrence_id, label: p.display_text, link: p.link })} />
               <div className="grow">
                 <div className="small muted">{p.label}</div>
                 <input value={p.display_text} aria-label="display text"
@@ -145,13 +168,41 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
 
         {res.error && <div className="notice">{t("spec.upstreamDown", { msg: (res.error as Error).message })}</div>}
         {res.isLoading && enabled && <div className="muted">{t("common.loading")}</div>}
-        {res.data && <div className="muted small">{t("spec.total", { n: total })}</div>}
+        {res.data && (
+          <div className="section-head">
+            <span className="muted small">{t("spec.total", { n: total })}</span>
+            <div className="seg">
+              <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => chooseView("table")}>{t("spec.table")}</button>
+              <button className={view === "gallery" ? "on" : ""} aria-pressed={view === "gallery"} onClick={() => chooseView("gallery")}>{t("spec.gallery")}</button>
+            </div>
+          </div>
+        )}
         {res.data && rows.length === 0 && <div className="muted">{t("spec.noResults")}</div>}
 
-        {rows.length > 0 && (
+        {rows.length > 0 && view === "gallery" && (
+          <div className="spec-grid">
+            {rows.map((o) => {
+              const on = pickedIds.has(o.id);
+              return (
+                <article key={o.id} className={`spec-card ${on ? "on" : ""}`}>
+                  <SpecimenThumb size="card" itemId={item.id} occurrenceId={o.id} hasMedia={!!o.thumbnail} label={occLabel(o)} onOpen={() => openOcc(o)} />
+                  <button className={`pick-box ${on ? "on" : ""}`} onClick={() => toggle(o)} aria-pressed={on}
+                    aria-label={on ? t("spec.remove") : t("spec.add")}><Icon name={on ? "check" : "plus"} stroke={2.5} /></button>
+                  <div className="spec-card-text">
+                    <div className="spec-card-name"><i>{o.scientific_name}</i>{o.type_status && <span className="pill">{o.type_status}</span>}</div>
+                    <div>{[o.recorded_by, o.record_number].filter(Boolean).join(" ")}</div>
+                    <div className="muted">{[[o.county, o.locality].filter(Boolean).join(" "), o.standard_date || o.year].filter(Boolean).join(", ")}</div>
+                    <a href={o.link} target="_blank" rel="noreferrer" title={t("spec.open")}>{[o.institution_code, o.catalog_number].filter(Boolean).join(" ") || "ISLAND"} <Icon name="external" size={13} /></a>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+        {rows.length > 0 && view === "table" && (
           <div className="table-wrap">
             <table className="occ">
-              <thead><tr><th /><th>Name</th><th>Collector / No.</th><th>Locality</th><th>Date</th><th>Inst. / Cat.</th><th>Type</th><th /></tr></thead>
+              <thead><tr><th /><th>{t("spec.image")}</th><th>Name</th><th>Collector / No.</th><th>Locality</th><th>Date</th><th>Inst. / Cat.</th><th>Type</th><th /></tr></thead>
               <tbody>
                 {rows.map((o) => {
                   const on = pickedIds.has(o.id);
@@ -159,6 +210,7 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
                     <tr key={o.id} className={on ? "on" : ""}>
                       <td><button className={`pick-box ${on ? "on" : ""}`} onClick={() => toggle(o)} aria-pressed={on}
                         aria-label={on ? t("spec.remove") : t("spec.add")}><Icon name={on ? "check" : "plus"} stroke={2.5} /></button></td>
+                      <td><SpecimenThumb itemId={item.id} occurrenceId={o.id} hasMedia={!!o.thumbnail} label={occLabel(o)} onOpen={() => openOcc(o)} /></td>
                       <td><i>{o.scientific_name}</i></td>
                       <td>{[o.recorded_by, o.record_number].filter(Boolean).join(" ")}</td>
                       <td>{[o.county, o.locality].filter(Boolean).join(" ")}</td>
@@ -167,7 +219,6 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
                       <td>{o.type_status}</td>
                       <td>
                         <span className="row-links">
-                          {o.thumbnail && <a href={o.thumbnail} target="_blank" rel="noreferrer" title="image" aria-label="image"><Icon name="image" /></a>}
                           <a href={o.link} target="_blank" rel="noreferrer" title={t("spec.open")} aria-label={t("spec.open")}><Icon name="external" /></a>
                         </span>
                       </td>
@@ -184,6 +235,10 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
           </button>
         )}
       </section>
+      {viewing && (
+        <SpecimenViewer key={viewing.id} itemId={item.id} occurrenceId={viewing.id} label={viewing.label} link={viewing.link}
+          picked={pickedIds.has(viewing.id)} onToggle={viewing.occ && (() => toggle(viewing.occ!))} onClose={() => setViewing(null)} />
+      )}
     </div>
   );
 }

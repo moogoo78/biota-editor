@@ -2,6 +2,7 @@ import httpx
 import respx
 
 from app.config import settings
+from app.sources.tbia import media_urls
 
 
 def _brev(client, auth, pub_id):
@@ -30,6 +31,34 @@ def test_tbia_candidates_by_names(client, auth, pub_id):
     res = client.get(f"/api/items/{it['id']}/specimen-candidates?q=Hayata", headers=auth).json()
     assert res["items"][0]["picked"] is True and res["names"] == []
     assert route.calls.last.request.url.params.get("q") == "Hayata"
+
+
+def test_media_urls():
+    assert media_urls(None) == media_urls("") == []
+    assert media_urls("https://c.tw/S?A=1&IMG=X;https://c.tw/S?A=1&IMG=Y;https://c.tw/S?A=1&IMG=X;") == [
+        "https://c.tw/S?A=1&IMG=X", "https://c.tw/S?A=1&IMG=Y"]
+    # IIIF: the manifest is no image, and the size segment's comma is no separator
+    e = "https://iiif.rbge.org.uk/herb/iiif/E1"
+    assert media_urls(f"{e}/manifest|{e}/full/1600,/0/default.jpg") == [f"{e}/full/1600,/0/default.jpg"]
+    assert media_urls("https://b.org/1_1700|https://b.org/2_1700|https://b.org/iiif/B1/manifest.json") == [
+        "https://b.org/1_1700", "https://b.org/2_1700"]
+
+
+@respx.mock
+def test_specimen_media(client, auth, pub_id):
+    e = "https://iiif.rbge.org.uk/herb/iiif/E1"
+    route = respx.get(f"{settings.tbia_api}/api/occurrences/m1").mock(return_value=httpx.Response(200, json={
+        "id": "m1", "associated_media": f"{e}/full/1600,/0/default.jpg;https://x.tw/b.jpg",
+        "media_license": "OGDL;OGDL", "rights_holder": "RBGE"}))
+    url = f"/api/items/{_brev(client, auth, pub_id)['id']}/specimen-media"
+    assert client.get(f"{url}/m1", headers=auth).json() == {
+        "images": [{"url": f"{e}/full/1600,/0/default.jpg", "thumb_url": f"{e}/full/300,/0/default.jpg"},
+                   {"url": "https://x.tw/b.jpg", "thumb_url": "https://x.tw/b.jpg"}],
+        "license": "OGDL", "rights_holder": "RBGE"}
+    assert client.get(f"{url}/m1").status_code == 401
+    assert client.get(f"{url}/..%3Fq", headers=auth).status_code == 422 and route.call_count == 1
+    respx.get(f"{settings.tbia_api}/api/occurrences/m2").mock(side_effect=httpx.ConnectError("refused"))
+    assert client.get(f"{url}/m2", headers=auth).status_code == 502
 
 
 @respx.mock

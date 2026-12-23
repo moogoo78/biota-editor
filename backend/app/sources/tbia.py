@@ -1,5 +1,6 @@
 """tbia-specimen-annotation (ISLAND) occurrence API."""
-from urllib.parse import urlencode
+import re
+from urllib.parse import quote, urlencode
 
 from ..config import settings
 from .http import get_json
@@ -43,6 +44,41 @@ def catalog_matches(refs: list[tuple[str, str]]) -> dict[str, int]:
     rows = get_json("tbia", f"{settings.tbia_api}/api/occurrences/catalog-matches",
                     {"catalog": "; ".join(f"{c} [{n}]" for c, n in refs)})
     return {r["ref"]: r["n"] for r in rows or []}
+
+
+# the source sites' own small renditions, where the URL names the size
+THUMBS = (
+    (re.compile(r"^(https://iiif\.rbge\.org\.uk/.+/full/)\d+,(/.*)$"), r"\g<1>300,\g<2>"),
+    (re.compile(r"^(https://medialib\.naturalis\.nl/.+/format/)large$"), r"\g<1>medium"),
+)
+
+
+def media_urls(value: str | None) -> list[str]:
+    """Image URLs packed in associated_media. Split here rather than taken from
+    ISLAND's ``media``: that also cuts at the comma inside IIIF size segments
+    ("/full/1600,/0/") and keeps IIIF manifests, which aren't images."""
+    urls = [u.strip(" ;|,\n\t") for u in re.split(r"[;|,\s]+(?=https?://)", (value or "").strip())]
+    return list(dict.fromkeys(u for u in urls if u.startswith(("http://", "https://"))
+                              and not re.search(r"/manifest(\.json)?$", u)))
+
+
+def thumb_url(url: str) -> str:
+    for pat, rep in THUMBS:
+        if pat.match(url):
+            return pat.sub(rep, url)
+    return url
+
+
+def media(occurrence_id: str) -> dict:
+    """-> {images:[{url, thumb_url}], license, rights_holder}"""
+    row = get_json("tbia", f"{settings.tbia_api}/api/occurrences/{quote(occurrence_id, safe='')}")
+    lic = row.get("media_license") or row.get("license") or ""
+    return {
+        "images": [{"url": u, "thumb_url": thumb_url(u)} for u in media_urls(row.get("associated_media"))],
+        # one licence per image, ";"-joined: usually the same one repeated
+        "license": "; ".join(dict.fromkeys(x.strip() for x in lic.split(";") if x.strip())) or None,
+        "rights_holder": row.get("rights_holder"),
+    }
 
 
 def catalog_link(ref: str) -> str:

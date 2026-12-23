@@ -36,11 +36,15 @@ def _set_synonyms(item: Item, g: dict) -> None:
                                          usage_text=s.get("usage_references_text") or "", sort=i))
 
 
-def _set_literatures(pub: Publication, data: dict) -> None:
+def source_literatures(data: dict) -> list[tuple[int | None, str]]:
+    """TaiCOL's literature list, as (reference_id, citation)."""
+    return [(lit.get("reference_id"), lit.get("citation") or "") for lit in data.get("literatures") or []]
+
+
+def set_literatures(pub: Publication, data: dict) -> None:
     pub.literatures.clear()
-    for i, lit in enumerate(data.get("literatures") or []):
-        pub.literatures.append(PublicationLiterature(
-            reference_id=lit.get("reference_id"), citation=lit.get("citation") or "", sort=i + 1))
+    for i, (ref, citation) in enumerate(source_literatures(data), start=1):
+        pub.literatures.append(PublicationLiterature(reference_id=ref, citation=citation, sort=i))
 
 
 def source_heading(pub: Publication, data: dict) -> dict[str, str]:
@@ -57,7 +61,8 @@ def apply_namespace(db: Session, pub: Publication, data: dict) -> dict:
             setattr(pub, k, v)
     pub.source_data = data
     pub.synced_at = utcnow()
-    _set_literatures(pub, data)
+    if "literatures" not in (pub.edited_fields or []):
+        set_literatures(pub, data)
 
     existing = {it.name_id: it for it in pub.items if it.name_id is not None}
     remote_ids = set()

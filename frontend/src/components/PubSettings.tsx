@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { Literature, Publication } from "../api/types";
+import type { Literature, PubField, Publication } from "../api/types";
 import { SortableList } from "./Sortable";
 
 let uid = 0;
 type Row = Literature & { _k: string };
 const rows = (p: Publication): Row[] => p.literatures.map((l) => ({ ...l, _k: `l${uid++}` }));
+
+const plain = (l: Literature) => ({ reference_id: l.reference_id, citation: l.citation });
 
 export default function PubSettings({ pub }: { pub: Publication }) {
   const { t } = useTranslation();
@@ -25,26 +27,35 @@ export default function PubSettings({ pub }: { pub: Publication }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      await api.put(`/publications/${pub.id}/literatures`,
-        lits.filter((l) => l.citation.trim()).map((l) => ({ reference_id: l.reference_id, citation: l.citation })));
-      return api.patch<Publication>(`/publications/${pub.id}`, { title, author });
+      // send only what changed here: an open form may predate the last sync
+      const next = lits.filter((l) => l.citation.trim()).map(plain);
+      if (JSON.stringify(next) !== JSON.stringify(pub.literatures.filter((l) => l.citation.trim()).map(plain)))
+        await api.put(`/publications/${pub.id}/literatures`, next);
+      return api.patch<Publication>(`/publications/${pub.id}`, {
+        ...(title !== pub.title && { title }), ...(author !== pub.author && { author }),
+      });
     },
-    onSuccess: (p) => { setTitle(p.title); setAuthor(p.author); done(p); },
+    onSuccess: (p) => { setTitle(p.title); setAuthor(p.author); setLits(rows(p)); done(p); },
   });
   const revert = useMutation({
-    mutationFn: (field: "title" | "author") => api.post<Publication>(`/publications/${pub.id}/revert`, { fields: [field] }),
-    onSuccess: (p, field) => { (field === "title" ? setTitle : setAuthor)(p[field]); done(p); },
+    mutationFn: (field: PubField) => api.post<Publication>(`/publications/${pub.id}/revert`, { fields: [field] }),
+    onSuccess: (p, field) => {
+      if (field === "literatures") setLits(rows(p));
+      else (field === "title" ? setTitle : setAuthor)(p[field]);
+      done(p);
+    },
   });
+  const editedMark = (f: PubField) => pub.edited_fields.includes(f) && (
+    <span className="small">
+      <span className="pill warn">{t("text.edited")}</span>{" "}
+      <button className="link" disabled={revert.isPending} onClick={() => revert.mutate(f)}>{t("text.revert")}</button>
+    </span>
+  );
   const field = (f: "title" | "author", value: string, set: (v: string) => void) => (
     <div className="pub-field">
       <div className="row between">
         <label htmlFor={`pub-${f}`}>{t(`editor.${f}`)}</label>
-        {pub.edited_fields.includes(f) && (
-          <span className="small">
-            <span className="pill warn">{t("text.edited")}</span>{" "}
-            <button className="link" disabled={revert.isPending} onClick={() => revert.mutate(f)}>{t("text.revert")}</button>
-          </span>
-        )}
+        {editedMark(f)}
       </div>
       <input id={`pub-${f}`} value={value} onChange={(e) => set(e.target.value)} />
     </div>
@@ -54,7 +65,7 @@ export default function PubSettings({ pub }: { pub: Publication }) {
     <div className="settings">
       {field("title", title, setTitle)}
       {field("author", author, setAuthor)}
-      <h3>{t("editor.literatures")}</h3>
+      <div className="row between"><h3>{t("editor.literatures")}</h3>{editedMark("literatures")}</div>
       <SortableList items={lits} getId={(l) => l._k} onChange={setLits}
         render={(l, i, handle) => (
           <div className="pick-row">

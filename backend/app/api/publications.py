@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import current_user
 from ..db import get_db
-from ..ingest import apply_namespace, import_namespace, source_heading
+from ..ingest import apply_namespace, import_namespace, set_literatures, source_heading, source_literatures
 from ..models import Item, Publication, PublicationLiterature, User, utcnow
 from ..schemas import (ImportIn, ImportOut, LiteratureIn, LiteratureOut, OrderIn, PublicationOut,
                        PublicationPatch, PublicationSummary, RevertIn)
@@ -87,11 +87,13 @@ def patch_publication(body: PublicationPatch, pub: Publication = Depends(get_pub
 
 @router.post("/publications/{pub_id}/revert", response_model=PublicationOut)
 def revert_publication(body: RevertIn, pub: Publication = Depends(get_pub), db: Session = Depends(get_db)):
-    """Restore title/author to TaiCOL's and let future syncs update them again."""
+    """Restore title/author/literatures to TaiCOL's and let future syncs update them again."""
     taicol_values = source_heading(pub, pub.source_data or {})
     for k in body.fields:
         if k in taicol_values:
             setattr(pub, k, taicol_values[k])
+    if "literatures" in body.fields:
+        set_literatures(pub, pub.source_data or {})
     pub.edited_fields = [k for k in pub.edited_fields or [] if k not in body.fields]
     db.commit()
     return pub_out(pub)
@@ -138,6 +140,15 @@ def put_literatures(body: list[LiteratureIn], pub: Publication = Depends(get_pub
     for i, lit in enumerate(body, start=1):
         pub.literatures.append(PublicationLiterature(reference_id=lit.reference_id,
                                                      citation=lit.citation, sort=i))
+    # one list, kept or synced as a whole; saving TaiCOL's own list is not an edit
+    # (the settings form drops blank citations, so those don't count)
+    edited = set(pub.edited_fields or [])
+    mine = [(x.reference_id, x.citation) for x in body if x.citation.strip()]
+    if mine == [x for x in source_literatures(pub.source_data or {}) if x[1].strip()]:
+        edited.discard("literatures")
+    else:
+        edited.add("literatures")
+    pub.edited_fields = sorted(edited)
     db.commit()
     return pub.literatures
 

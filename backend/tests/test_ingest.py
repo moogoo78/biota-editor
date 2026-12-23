@@ -101,6 +101,38 @@ def test_sync_keeps_edited_title_and_author(client, auth, pub_id, taicol_ok, pay
     assert (p["title"], p["status"], p["edited_fields"]) == ("T4", "review", ["author"])
 
 
+def test_sync_keeps_edited_literatures(client, auth, pub_id, taicol_ok, payload):
+    url = f"/api/publications/{pub_id}"
+
+    def sync(citations):
+        taicol_ok["payload"] = {**payload, "literatures": [{"reference_id": n, "citation": c}
+                                                           for n, c in enumerate(citations)]}
+        client.post(f"{url}/sync", headers=auth)
+        return state()
+
+    def state():
+        p = client.get(url, headers=auth).json()
+        return [x["citation"] for x in p["literatures"]], p["edited_fields"]
+
+    def save(lits):
+        assert client.put(f"{url}/literatures", headers=auth, json=lits).status_code == 200
+
+    # saved as it came: still follows TaiCOL
+    save([{"reference_id": x["reference_id"], "citation": x["citation"]} for x in payload["literatures"]])
+    assert state()[1] == []
+    assert sync(["A", "B"]) == (["A", "B"], [])
+
+    save([{"reference_id": 1, "citation": "B"}, {"citation": "Mine"}])
+    assert sync(["A", "B", "C"]) == (["B", "Mine"], ["literatures"])
+
+    client.post(f"{url}/revert", headers=auth, json={"fields": ["literatures"]})
+    assert state() == (["A", "B", "C"], [])
+    assert sync(["D"]) == (["D"], [])
+
+    save([])  # removing every citation is an edit too
+    assert sync(["E"]) == ([], ["literatures"])
+
+
 def test_reorder_and_literatures(client, auth, pub_id):
     items = client.get(f"/api/publications/{pub_id}", headers=auth).json()["items"]
     ids = [i["id"] for i in items][::-1]

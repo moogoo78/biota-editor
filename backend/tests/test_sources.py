@@ -70,6 +70,8 @@ def test_tbia_down_is_502(client, auth, pub_id):
 
 @respx.mock
 def test_inat_normalized(client, auth, pub_id):
+    respx.get(f"{settings.inat_api}/taxa").mock(return_value=httpx.Response(200, json={"results": [
+        {"id": 7, "name": "Berberis brevisepala", "observations_count": 5}]}))
     respx.get(f"{settings.inat_api}/observations").mock(return_value=httpx.Response(200, json={
         "total_results": 1, "results": [{"id": 42, "user": {"login": "moo"}, "observed_on": "2024-01-01",
             "photos": [{"id": 9, "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/9/square.jpg",
@@ -79,6 +81,32 @@ def test_inat_normalized(client, auth, pub_id):
     p = res["items"][0]
     assert p["url"].endswith("/9/large.jpg") and p["thumb_url"].endswith("/9/medium.jpg")
     assert p["license"] == "cc-by" and p["link"] == "https://www.inaturalist.org/observations/42"
+
+
+@respx.mock
+def test_inat_exact_taxon_only(client, auth, pub_id, monkeypatch):
+    taxa = respx.get(f"{settings.inat_api}/taxa").mock(return_value=httpx.Response(200, json={"results": [
+        {"id": 1, "name": "Pleurotus cystidiosus", "matched_term": "Antromycopsis broussonetiae", "observations_count": 999},
+        {"id": 2, "name": "Broussonetia", "rank": "subgenus", "observations_count": 3},
+        {"id": 3, "name": "Broussonetia", "rank": "genus", "observations_count": 50},
+        {"id": 4, "name": "Broussonetia kaempferi australis", "observations_count": 9},
+        {"id": 5, "name": "Broussonetia papyrifera", "matched_term": "Morus papyrifera", "observations_count": 80}]}))
+    obs = respx.get(f"{settings.inat_api}/observations").mock(
+        return_value=httpx.Response(200, json={"total_results": 0, "results": []}))
+    url = f"/api/items/{_brev(client, auth, pub_id)['id']}/image-candidates"
+    for name, tid in (("Broussonetia", "3"), ("Morus papyrifera", "5"),
+                      ("Broussonetia kaempferi var. australis", "4")):
+        assert client.get(url, params={"source": "inat", "name": name}, headers=auth).status_code == 200
+        params = obs.calls.last.request.url.params
+        assert params["taxon_id"] == tid and "taxon_name" not in params
+    q = taxa.calls.last.request.url.params
+    assert q["q"] == "broussonetia kaempferi australis" and q["taxon_id"] == "47126"  # Plantae
+    monkeypatch.setattr(settings, "kingdom", "Animalia")
+    client.get(url, params={"source": "inat", "name": "Broussonetia"}, headers=auth)
+    assert taxa.calls.last.request.url.params["taxon_id"] == "1"
+    n = obs.call_count
+    res = client.get(url, params={"source": "inat", "name": "Broussonetiae"}, headers=auth).json()
+    assert res["items"] == [] and obs.call_count == n
 
 
 @respx.mock

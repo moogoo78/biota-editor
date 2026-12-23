@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     tbia_api: str = "http://host.docker.internal:8000"
     tbia_web: str = "http://localhost:5173"
 
+    # kingdom of the checklists; image search stays inside it (names in sources/inat.py KINGDOMS)
+    kingdom: str = "Plantae"
+
     # images
     taieol_api: str = "https://data.taieol.tw/api/v2"
     taieol_token: str = ""

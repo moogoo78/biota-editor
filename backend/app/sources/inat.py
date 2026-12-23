@@ -1,15 +1,45 @@
 """iNaturalist research-grade observation photos."""
+import re
+
 from ..config import settings
 from .http import get_json
+
+
+# iNaturalist taxon ids. Its iconic_taxon_name won't do: animals get "Insecta", "Aves"...
+KINGDOMS = {"Plantae": 47126, "Animalia": 1, "Fungi": 47170, "Chromista": 48222,
+            "Protozoa": 47686, "Bacteria": 67333}
 
 
 def _size(url: str, size: str) -> str:
     return url.replace("/square.", f"/{size}.") if url else url
 
 
-def photos(name: str, page: int = 1, per_page: int = 30) -> dict:
+def _plain(name: str | None) -> str:
+    """iNaturalist writes infraspecific names without the rank ("Aus bus cus")."""
+    s = re.sub(r"\b(?:subsp|ssp|var|subvar|fo|f)\.\s*|×\s*", "", name or "")
+    return " ".join(s.split()).lower()
+
+
+def taxon_id(name: str, kingdom: str) -> int | None:
+    """The taxon in ``kingdom`` with exactly this name or synonym. The observations API's own
+    ``taxon_name`` is a loose text match: "Broussonetia" also brings the fungus
+    once called Antromycopsis broussonetiae, and gall midges and beetles."""
+    want, root = _plain(name), KINGDOMS[kingdom]
+    rows = get_json("inat", f"{settings.inat_api}/taxa",
+                    {"q": want, "taxon_id": root, "per_page": 30}).get("results", [])
+    hits = ([t for t in rows if _plain(t.get("name")) == want]
+            or [t for t in rows if _plain(t.get("matched_term")) == want])
+    # same name twice (genus and subgenus): the one people observe
+    return max(hits, key=lambda t: t.get("observations_count") or 0)["id"] if hits else None
+
+
+def photos(name: str, page: int = 1, per_page: int = 30, kingdom: str | None = None) -> dict:
+    """``kingdom`` defaults to the app-wide setting; pass it once checklists have their own."""
+    tid = taxon_id(name, kingdom or settings.kingdom)
+    if tid is None:
+        return {"total": 0, "page": page, "has_more": False, "items": []}
     data = get_json("inat", f"{settings.inat_api}/observations", {
-        "taxon_name": name, "photos": "true", "quality_grade": "research",
+        "taxon_id": tid, "photos": "true", "quality_grade": "research",
         "per_page": per_page, "page": page, "order_by": "votes",
     })
     out = []

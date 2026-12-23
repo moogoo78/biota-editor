@@ -3,6 +3,7 @@ import json
 
 import pytest
 from docx import Document
+from docx.oxml.ns import qn
 from pypdf import PdfReader
 
 from app.export import images as export_images
@@ -49,6 +50,12 @@ def test_docx(client, auth, filled):
     assert "Berberis brevisepala" in text and "合歡山, Lu 1 (TAI:9)" in text and "Custom text" in text
     assert "Flowering branch ((c) moo)" in text
     assert len(doc.inline_shapes) == 1
+    for sec in doc.sections:
+        assert sec.left_margin.inches == sec.right_margin.inches == 1.5
+        cols = sec._sectPr.findall(qn("w:cols"))
+        assert len(cols) == 1
+        used = sum(int(c.get(qn("w:w"))) + int(c.get(qn("w:space")) or 0) for c in cols[0])
+        assert used * 635 <= sec.page_width - sec.left_margin - sec.right_margin  # twips -> EMU
 
 
 @pytest.mark.parametrize("fmt", ["pdf", "pdf2", "pdf3"])

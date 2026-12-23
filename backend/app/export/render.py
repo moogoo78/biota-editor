@@ -11,7 +11,7 @@ import json
 from datetime import datetime
 
 from docx import Document
-from docx.shared import Pt, Mm, Cm, Inches
+from docx.shared import Pt, Mm, Cm, Inches, Emu
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -69,11 +69,19 @@ TAIWAN_COUNTIES = {
     '高雄市': 'Kaohsiung'
 }
 
+# BiotaEditor: docx page margins (all sides) and gap between the two columns
+DOCX_MARGIN = Inches(1.5)
+DOCX_COLUMN_GAP = Inches(0.3)
+
+
 class BiotaPrint(object):
     doc = None
 
     def __init__(self):
         self.doc = Document()
+        section = self.doc.sections[0]
+        section.left_margin = section.right_margin = DOCX_MARGIN
+        section.top_margin = section.bottom_margin = DOCX_MARGIN
 
     def as_docx(self):
         return self.doc
@@ -85,27 +93,27 @@ class BiotaPrint(object):
         """Add section with specified number of columns and optional custom widths."""
         section = self.doc.add_section(WD_SECTION_START.CONTINUOUS)
 
-        page_width = 8.5  # Standard US Letter width in inches
-        margin = 1.0      # 1-inch margins
-        usable_width = page_width - 2 * margin  # Available width for content
-        column_widths = [usable_width] if num_columns == 1 else [usable_width / 2, usable_width / 2]
+        # new sections inherit page size and margins from the first one
+        usable = section.page_width - section.left_margin - section.right_margin
+        gap = DOCX_COLUMN_GAP if num_columns > 1 else 0
+        width = (usable - gap * (num_columns - 1)) // num_columns
 
-        # Create the columns XML element
-        cols = OxmlElement('w:cols')
+        # Reuse the inherited columns element: a section may only have one
+        cols = section._sectPr.find(qn('w:cols'))
+        if cols is None:
+            cols = OxmlElement('w:cols')
+            section._sectPr.append(cols)
+        for col in list(cols):
+            cols.remove(col)
         cols.set(qn('w:num'), str(num_columns))
-        cols.set(qn('w:equalWidth'), "0" if column_widths else "1")
-
-        # If specific widths are provided, add them to the columns element
-        if column_widths:
-            for width in column_widths:
-                col = OxmlElement('w:col')
-                # Convert inches to twentieths of a point (unit used in docx)
-                width_in_twips = int(width * 1440)  # 1440 twips = 1 inch
-                col.set(qn('w:w'), str(width_in_twips))
-                cols.append(col)
-
-        # Add the columns element to the section properties
-        section._sectPr.append(cols)
+        cols.set(qn('w:space'), str(Emu(gap).twips))
+        cols.set(qn('w:equalWidth'), '0')
+        for i in range(num_columns):
+            col = OxmlElement('w:col')
+            col.set(qn('w:w'), str(Emu(width).twips))
+            if i < num_columns - 1:
+                col.set(qn('w:space'), str(Emu(gap).twips))
+            cols.append(col)
         return section
 
     def parse_styled_text(self, text):

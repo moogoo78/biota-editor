@@ -22,6 +22,7 @@ def test_tbia_candidates_by_names(client, auth, pub_id):
     q = route.calls.last.request.url.params
     assert q.get_list("scientific_name") == ["Berberis brevisepala", "Berberis alpicola", "Berberis densifolia"]
     assert q.get("county") == "南投縣"
+    assert q.get_list("kingdom_c") == ["植物界", "__none__"]
     row = res["items"][0]
     assert row["display_text"] == "玉山, Hayata 12 (TAI:001)" and row["picked"] is False
     assert row["link"].endswith("/record/abc")
@@ -31,6 +32,18 @@ def test_tbia_candidates_by_names(client, auth, pub_id):
     res = client.get(f"/api/items/{it['id']}/specimen-candidates?q=Hayata", headers=auth).json()
     assert res["items"][0]["picked"] is True and res["names"] == []
     assert route.calls.last.request.url.params.get("q") == "Hayata"
+    assert route.calls.last.request.url.params.get_list("kingdom_c") == ["植物界", "__none__"]
+
+
+@respx.mock
+def test_tbia_facets_follow_kingdom_setting(client, auth, pub_id, monkeypatch):
+    from app.sources import inat, tbia
+    assert tbia.KINGDOMS.keys() == inat.KINGDOMS.keys()
+    monkeypatch.setattr(settings, "kingdom", "Animalia")
+    route = respx.get(f"{settings.tbia_api}/api/occurrences/facets").mock(return_value=httpx.Response(200, json={}))
+    it = _brev(client, auth, pub_id)
+    assert client.get(f"/api/items/{it['id']}/specimen-facets", headers=auth).status_code == 200
+    assert route.calls.last.request.url.params.get_list("kingdom_c") == ["動物界", "__none__"]
 
 
 def test_media_urls():

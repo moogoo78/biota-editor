@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -30,8 +31,9 @@ class Settings(BaseSettings):
     tbia_api: str = "http://host.docker.internal:8000"
     tbia_web: str = "http://localhost:5173"
 
-    # kingdom of the checklists; image search stays inside it (names in sources/inat.py KINGDOMS)
-    kingdom: str = "Plantae"
+    # kingdom of the checklists; iNaturalist photo and ISLAND specimen search stay inside it
+    # (each source's own ids/names: KINGDOMS in sources/inat.py and sources/tbia.py)
+    kingdom: Literal["Plantae", "Animalia", "Fungi", "Chromista", "Protozoa", "Bacteria"] = "Plantae"
 
     # images
     taieol_api: str = "https://data.taieol.tw/api/v2"

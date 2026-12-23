@@ -5,6 +5,10 @@ from urllib.parse import quote, urlencode
 from ..config import settings
 from .http import get_json
 
+# ISLAND's kingdom_c values
+KINGDOMS = {"Plantae": "植物界", "Animalia": "動物界", "Fungi": "真菌界", "Chromista": "原藻界",
+            "Protozoa": "原生生物界", "Bacteria": "細菌界"}
+
 PASS_FILTERS = ("county", "type_status", "basis_of_record", "dataset_name", "bio_group")
 
 
@@ -14,6 +18,9 @@ def _params(names: list[str], q: str | None, filters: dict, extra: list | None =
         params.append(("q", q))
     else:
         params += [("scientific_name", n) for n in names]
+    # Drop other kingdoms' records, but keep those with none: ISLAND holds many
+    # sheets not identified yet, which a free-text search should still find.
+    params += [("kingdom_c", KINGDOMS[filters.get("kingdom") or settings.kingdom]), ("kingdom_c", "__none__")]
     for k in PASS_FILTERS:
         for v in filters.get(k) or []:
             params.append((k, v))

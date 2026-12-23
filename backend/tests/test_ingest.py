@@ -133,6 +133,48 @@ def test_sync_keeps_edited_literatures(client, auth, pub_id, taicol_ok, payload)
     assert sync(["E"]) == ([], ["literatures"])
 
 
+def test_sync_keeps_edited_order(client, auth, pub_id, taicol_ok, payload):
+    url = f"/api/publications/{pub_id}"
+    group = payload["group"][:4]
+    a, b, c, d = (g["name_id"] for g in group)
+
+    def sync(*names):
+        """Sync a namespace holding these names, in this order."""
+        by_id = {g["name_id"]: g for g in group}
+        taicol_ok["payload"] = {**payload, "group": [
+            by_id.get(n) or {**group[-1], "name_id": n, "name": f"<i>Berberis n{n}</i>", "synonyms": []}
+            for n in names]}
+        client.post(f"{url}/sync", headers=auth)
+        return state()
+
+    def state():
+        p = client.get(url, headers=auth).json()
+        assert [i["sort"] for i in p["items"]] == list(range(1, len(p["items"]) + 1))
+        return [i["name_id"] for i in p["items"]], p["edited_fields"]
+
+    def drag(*names):
+        ids = {i["name_id"]: i["id"] for i in client.get(url, headers=auth).json()["items"]}
+        r = client.put(f"{url}/items/order", headers=auth, json={"ids": [ids[n] for n in names]})
+        assert r.status_code == 200
+
+    sync(a, b, c, d)
+    assert sync(a, c, b, d) == ([a, c, b, d], [])  # not reordered here: follows TaiCOL
+    sync(a, b, c, d)
+    drag(a, d, c, b)
+    assert sync(a, b, c, d) == ([a, d, c, b], ["order"])
+    # new names go after the one they follow in TaiCOL; removed ones close the gap
+    assert sync(901, a, b, 902, 903, d) == ([901, a, d, b, 902, 903], ["order"])
+
+    r = client.post(f"{url}/revert", headers=auth, json={"fields": ["order"]}).json()
+    assert [i["name_id"] for i in r["items"]] == [901, a, b, 902, 903, d]
+    assert state() == ([901, a, b, 902, 903, d], [])
+
+    drag(a, 901, b, 902, 903, d)
+    assert state()[1] == ["order"]
+    drag(901, a, b, 902, 903, d)  # dragged back to TaiCOL's order
+    assert state()[1] == []
+
+
 def test_reorder_and_literatures(client, auth, pub_id):
     items = client.get(f"/api/publications/{pub_id}", headers=auth).json()["items"]
     ids = [i["id"] for i in items][::-1]

@@ -53,6 +53,24 @@ def source_heading(pub: Publication, data: dict) -> dict[str, str]:
             "author": data.get("author") or ""}
 
 
+def source_order(pub: Publication) -> list[Item]:
+    """The publication's items in TaiCOL's order."""
+    at = {g.get("name_id"): n for n, g in enumerate((pub.source_data or {}).get("group") or [])}
+    return sorted(pub.items, key=lambda i: (at.get(i.name_id, len(at)), i.sort))
+
+
+def _keep_order(pub: Publication, new: list[Item]) -> None:
+    """Number the items in the author's order, each new one after the name it follows in TaiCOL."""
+    order = sorted((i for i in pub.items if i not in new), key=lambda i: i.sort)
+    before = None
+    for item in source_order(pub):
+        if item in new:
+            order.insert(order.index(before) + 1 if before else 0, item)
+        before = item
+    for n, item in enumerate(order, start=1):
+        item.sort = n
+
+
 def apply_namespace(db: Session, pub: Publication, data: dict) -> dict:
     """Upsert ``pub`` from a /biota payload. Returns counts."""
     for k, v in source_heading(pub, data).items():
@@ -65,8 +83,10 @@ def apply_namespace(db: Session, pub: Publication, data: dict) -> dict:
         set_literatures(pub, data)
 
     existing = {it.name_id: it for it in pub.items if it.name_id is not None}
+    own_order = "order" in (pub.edited_fields or [])
     remote_ids = set()
-    created = updated = 0
+    new: list[Item] = []
+    updated = 0
     for sort, g in enumerate(data.get("group") or [], start=1):
         vals = _item_values(g)
         nid = vals["name_id"]
@@ -80,9 +100,11 @@ def apply_namespace(db: Session, pub: Publication, data: dict) -> dict:
             updated += 1
         else:
             item = Item(**vals)
+            item.sort = sort
             pub.items.append(item)
-            created += 1
-        item.sort = sort
+            new.append(item)
+        if not own_order:
+            item.sort = sort
         _set_synonyms(item, g)
 
     deleted = 0
@@ -90,8 +112,10 @@ def apply_namespace(db: Session, pub: Publication, data: dict) -> dict:
         if item.name_id is not None and item.name_id not in remote_ids:
             pub.items.remove(item)
             deleted += 1
+    if own_order:
+        _keep_order(pub, new)
     db.flush()
-    return {"created": created, "updated": updated, "deleted": deleted}
+    return {"created": len(new), "updated": updated, "deleted": deleted}
 
 
 def import_namespace(db: Session, user_id: int, namespace_id: int,

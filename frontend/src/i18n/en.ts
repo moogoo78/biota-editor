@@ -21,7 +21,7 @@ const en = {
     synced: "Synced: +{{created}} new, {{updated}} updated, −{{deleted}} removed",
     export: "Export", preview: "Preview", hidePreview: "Hide preview", literatures: "Literature",
     keys: "Identification keys", pick: "Pick a name on the left", filter: "Filter names…",
-    title: "Title", author: "Author", save: "Save", saved: "Saved", cancel: "Cancel", addLit: "Add citation",
+    title: "Title", author: "Author", save: "Save", saved: "Saved", cancel: "Cancel", addLit: "Add citation", orderEdited: "order edited locally",
   },
   tabs: { text: "Text", specimens: "Specimens", images: "Images" },
   text: {

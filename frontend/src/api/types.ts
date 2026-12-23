@@ -47,7 +47,7 @@ export interface PublicationSummary {
 }
 
 export type PubField = "title" | "author" | "literatures";
-export interface Publication extends PublicationSummary { edited_fields: PubField[]; n_unlicensed: number; literatures: Literature[]; items: ItemSummary[] }
+export interface Publication extends PublicationSummary { edited_fields: (PubField | "order")[]; n_unlicensed: number; literatures: Literature[]; items: ItemSummary[] }
 
 /** A row from ISLAND /api/occurrences, decorated by the BiotaEditor proxy. */
 export interface Occurrence {

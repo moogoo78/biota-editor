@@ -598,3 +598,4 @@ table.occ tr.on td { background: var(--surface-primary-middle); }
 }
 
 .pub-field { display: grid; gap: 4px; margin-bottom: 12px; }
+.order-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 2px; }

@@ -50,6 +50,12 @@ export default function Editor() {
     onSuccess: (p) => { qc.setQueryData(key, p); qc.invalidateQueries({ queryKey: ["preview"] }); },
   });
 
+  const revertOrder = useMutation({
+    mutationFn: () => api.post<Publication>(`/publications/${pubId}/revert`, { fields: ["order"] }),
+    onSuccess: (p) => { qc.setQueryData(key, p); qc.invalidateQueries({ queryKey: ["preview"] }); },
+    onError: (e) => setMsg((e as Error).message),
+  });
+
   const items = pub.data?.items || [];
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -113,6 +119,12 @@ export default function Editor() {
           <Icon name="search" />
           <input type="search" placeholder={t("editor.filter")} aria-label={t("editor.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
         </label>
+        {p.edited_fields.includes("order") && (
+          <div className="order-note small">
+            <span className="pill warn">{t("editor.orderEdited")}</span>
+            <button className="link" disabled={revertOrder.isPending} onClick={() => revertOrder.mutate()}>{t("text.revert")}</button>
+          </div>
+        )}
         {filter ? (
           <div>{shown.map((i) => <NameRow key={i.id} i={i} on={i.id === current} onClick={() => nav(`/p/${p.id}/i/${i.id}`)} />)}</div>
         ) : (

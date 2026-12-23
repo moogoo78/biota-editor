@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from ..auth import current_user
 from ..db import get_db
-from ..ingest import apply_namespace, import_namespace, set_literatures, source_heading, source_literatures
+from ..ingest import (apply_namespace, import_namespace, set_literatures, source_heading,
+                      source_literatures, source_order)
 from ..models import Item, Publication, PublicationLiterature, User, utcnow
 from ..schemas import (ImportIn, ImportOut, LiteratureIn, LiteratureOut, OrderIn, PublicationOut,
                        PublicationPatch, PublicationSummary, RevertIn)
@@ -87,15 +88,19 @@ def patch_publication(body: PublicationPatch, pub: Publication = Depends(get_pub
 
 @router.post("/publications/{pub_id}/revert", response_model=PublicationOut)
 def revert_publication(body: RevertIn, pub: Publication = Depends(get_pub), db: Session = Depends(get_db)):
-    """Restore title/author/literatures to TaiCOL's and let future syncs update them again."""
+    """Restore title/author/literatures/order to TaiCOL's and let future syncs update them again."""
     taicol_values = source_heading(pub, pub.source_data or {})
     for k in body.fields:
         if k in taicol_values:
             setattr(pub, k, taicol_values[k])
     if "literatures" in body.fields:
         set_literatures(pub, pub.source_data or {})
+    if "order" in body.fields:
+        for n, item in enumerate(source_order(pub), start=1):
+            item.sort = n
     pub.edited_fields = [k for k in pub.edited_fields or [] if k not in body.fields]
     db.commit()
+    db.refresh(pub)
     return pub_out(pub)
 
 
@@ -160,6 +165,10 @@ def order_items(body: OrderIn, pub: Publication = Depends(get_pub), db: Session 
         raise HTTPException(422, "ids must list every item of the publication exactly once")
     for n, iid in enumerate(body.ids, start=1):
         by_id[iid].sort = n
+    edited = set(pub.edited_fields or []) - {"order"}
+    if body.ids != [i.id for i in source_order(pub)]:
+        edited.add("order")
+    pub.edited_fields = sorted(edited)
     db.commit()
     db.refresh(pub)
     return pub_out(pub)

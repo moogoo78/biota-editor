@@ -23,7 +23,7 @@ const zh: Dict = {
     synced: "已同步：新增 {{created}}、更新 {{updated}}、移除 {{deleted}}",
     export: "匯出", preview: "預覽", hidePreview: "隱藏預覽", literatures: "文獻", keys: "檢索表",
     pick: "請從左側選擇名稱", filter: "篩選名稱…", title: "標題", author: "作者", save: "儲存",
-    saved: "已儲存", cancel: "取消", addLit: "新增文獻",
+    saved: "已儲存", cancel: "取消", addLit: "新增文獻", orderEdited: "順序已在本地修改",
   },
   tabs: { text: "文字", specimens: "標本", images: "影像" },
   text: {

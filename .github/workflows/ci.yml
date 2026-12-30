@@ -31,16 +31,20 @@ jobs:
   deploy:
     needs: [backend, frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm   # the server is arm64
     timeout-minutes: 30
     environment:
       name: production
-      url: https://b.naturedb.org
+      url: https://biota.biodiv.tw
     # One deploy at a time, and never kill one halfway.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v4
+      # Built here because the server has too little memory and disk to build.
+      - run: docker build --target prod -t biota-editor-api backend
+      - run: docker build --target prod -t biota-editor-web frontend
       - name: Deploy over SSH
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -48,6 +52,7 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
+          set -o pipefail
           for v in HOST SSH_USER SSH_KEY KNOWN_HOSTS; do
             [ -n "${!v}" ] || { echo "::error::A DEPLOY_* secret is missing ($v). See CI/CD in README.md."; exit 1; }
           done
@@ -55,9 +60,9 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # The server ties this key to scripts/deploy.sh, which reads the commit sent here.
-          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+          # The server ties this key to scripts/deploy.sh, which reads the commit and images sent here.
+          docker save biota-editor-api biota-editor-web | gzip | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
             "$SSH_USER@$HOST" "$GITHUB_SHA"
       - name: Check the public site
-        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 https://b.naturedb.org/api/health
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 https://biota.biodiv.tw/api/health

@@ -88,17 +88,15 @@ changed in behaviour. Commit only when asked.
 
 ## Production
 
-b.naturedb.org runs from `~/biota-editor` on the ssh host `island` (not the host `biota`,
-which runs the old app). TLS and routing come from the Caddy of the ISLAND project on that box.
+https://biota.biodiv.tw runs from `~/biota-editor` on the ssh host `biota`, with its own Caddy for
+TLS. It moved there from `island` on 2026-12-30; the stopped copy on `island` is not production.
+b.naturedb.org was only for testing; don't use it as the production address.
+Docker needs `sudo` on `biota`. The box has under 1 GB of RAM and little free disk, so never build
+images on it.
 
 **A push to `main` deploys** once CI passes (`.github/workflows/ci.yml` → `scripts/deploy.sh`; setup
 in README.md, "CI/CD"). So pushing or merging to `main` needs the same explicit request as a deploy.
-By hand:
+To deploy again without a new commit, re-run the workflow's deploy job.
 
-```bash
-ssh island 'cd ~/biota-editor && git pull --ff-only && docker compose -f compose.prod.yml -f compose.island.yml up -d --build'
-```
-
-`compose.island.yml` exists only on the server (joins ISLAND's Docker network, drops the
-:8080 port). The prod database is the SQLite file in `~/biota-editor/data/`: copy it before
+`compose.biota.yml` and `Caddyfile.biota` exist only on the server. The prod database is the SQLite file in `~/biota-editor/data/`: copy it before
 any manual data change. Deploy only when asked.

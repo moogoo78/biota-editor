@@ -14,7 +14,7 @@
 - **Namespace lists in local dev.** The local dev user owns no TaiCOL namespaces, so
   `/api/namespaces/available` returns `[]` for it. Use a test with mocked `taicol` functions
   rather than a real account.
-- **Production is outward-facing.** Restarting, rebuilding or changing data on `island` needs
+- **Production is outward-facing.** Restarting, rebuilding or changing data on `biota` needs
   an explicit request each time. Read prod data through the app's own ORM inside the api
   container (`docker compose ... exec -T api python -` with a script on stdin), and copy the
   SQLite file before any write.

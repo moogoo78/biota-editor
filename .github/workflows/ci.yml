@@ -1,0 +1,63 @@
+# Every PR and every push to main is tested. A push to main (a merged PR) that passes is deployed.
+# Setup of the DEPLOY_* secrets: see "CI/CD" in README.md.
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target dev -t biotaeditor-api-dev backend
+      - run: docker run --rm biotaeditor-api-dev python -m pytest -q
+      - run: docker build --target prod backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Type-check and build
+        run: docker build --target prod frontend
+
+  deploy:
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://b.naturedb.org
+    # One deploy at a time, and never kill one halfway.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy over SSH
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for v in HOST SSH_USER SSH_KEY KNOWN_HOSTS; do
+            [ -n "${!v}" ] || { echo "::error::A DEPLOY_* secret is missing ($v). See CI/CD in README.md."; exit 1; }
+          done
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The server ties this key to scripts/deploy.sh, which reads the commit sent here.
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            "$SSH_USER@$HOST" "$GITHUB_SHA"
+      - name: Check the public site
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 https://b.naturedb.org/api/health

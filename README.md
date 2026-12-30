@@ -36,6 +36,23 @@ locally. Use "Revert to TaiCOL" on a field to follow upstream again.
 docker build --target dev -t biotaeditor-api-dev backend && docker run --rm biotaeditor-api-dev python -m pytest -q
 ```
 
+## CI/CD
+`.github/workflows/ci.yml` runs the backend tests and the frontend type-check and build on every PR.
+When a push to `main` passes them, it deploys that commit to b.naturedb.org with `scripts/deploy.sh`:
+fast-forward the checkout, build, copy the SQLite file to `data/biotaeditor.sqlite.deploy-*` (last 5
+kept), restart, check `/api/health`. A failed deploy is not rolled back.
+
+One-time setup:
+1. Make a key only for this: `ssh-keygen -t ed25519 -N '' -C github-deploy -f biota-deploy`.
+2. On the server, `git pull` once so the script exists, then add the public key to
+   `~/.ssh/authorized_keys`, limited to that script:
+   `restrict,command="$HOME/biota-editor/scripts/deploy.sh" ssh-ed25519 AAAA… github-deploy`
+3. In GitHub, Settings → Environments → `production`: allow deployments from `main` only, and add the
+   secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (the private key) and `DEPLOY_KNOWN_HOSTS`
+   (the output of `ssh-keyscan -t ed25519 <host>`, checked against the server). Delete the local key.
+
+GitHub's runners must be able to reach the server's SSH port.
+
 ## License
 MIT — see [LICENSE](LICENSE). Bundled PDF fonts are under the SIL Open Font License 1.1:
 STIX Two Text (`backend/app/export/fonts/OFL-STIXTwoText.txt`) and Noto Serif TC

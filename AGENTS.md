@@ -91,6 +91,10 @@ changed in behaviour. Commit only when asked.
 b.naturedb.org runs from `~/biota-editor` on the ssh host `island` (not the host `biota`,
 which runs the old app). TLS and routing come from the Caddy of the ISLAND project on that box.
 
+**A push to `main` deploys** once CI passes (`.github/workflows/ci.yml` → `scripts/deploy.sh`; setup
+in README.md, "CI/CD"). So pushing or merging to `main` needs the same explicit request as a deploy.
+By hand:
+
 ```bash
 ssh island 'cd ~/biota-editor && git pull --ff-only && docker compose -f compose.prod.yml -f compose.island.yml up -d --build'
 ```

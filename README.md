@@ -37,7 +37,8 @@ docker build --target dev -t biotaeditor-api-dev backend && docker run --rm biot
 ```
 
 ## CI/CD
-`.github/workflows/ci.yml` runs the backend tests and the frontend type-check and build on every PR.
+`.github/workflows/ci.yml` runs the backend tests and the frontend type-check and build on every PR
+and every push to `devel` or `main`. Work lands on `devel`; merge `devel` into `main` to release.
 When a push to `main` passes them, it deploys that commit to biota.biodiv.tw: GitHub builds the arm64
 images (the server is too small to) and streams them over SSH to `scripts/deploy.sh`, which
 fast-forwards the checkout, loads the images, copies the SQLite file to `data/biotaeditor.sqlite.deploy-*` (last 5

@@ -1,11 +1,11 @@
-# Every PR and every push to main is tested. A push to main (a merged PR) that passes is deployed.
+# Every PR and every push to devel or main is tested. A push to main (a merged PR) that passes is deployed.
 # Setup of the DEPLOY_* secrets: see "CI/CD" in README.md.
 name: CI/CD
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, devel]
 
 permissions:
   contents: read

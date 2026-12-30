@@ -90,7 +90,6 @@ changed in behaviour. Commit only when asked.
 
 https://biota.biodiv.tw runs from `~/biota-editor` on the ssh host `biota`, with its own Caddy for
 TLS. It moved there from `island` on 2026-12-30; the stopped copy on `island` is not production.
-b.naturedb.org was only for testing; don't use it as the production address.
 Docker needs `sudo` on `biota`. The box has under 1 GB of RAM and little free disk, so never build
 images on it.
 

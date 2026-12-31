@@ -52,17 +52,30 @@ def create_token(user: User) -> str:
     return jwt.encode({"sub": str(user.id), "exp": exp}, settings.secret_key, algorithm="HS256")
 
 
+def _token_user(token: str, db: Session) -> User | None:
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
+        user = db.get(User, int(payload["sub"]))
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+    return user if user and user.is_active else None
+
+
+def optional_user(
+    cred: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """For public pages: who is signed in, if anyone. A stale token reads as nobody."""
+    return _token_user(cred.credentials, db) if cred else None
+
+
 def current_user(
     cred: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
 ) -> User:
     if cred is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
-    try:
-        payload = jwt.decode(cred.credentials, settings.secret_key, algorithms=["HS256"])
-        user = db.get(User, int(payload["sub"]))
-    except (jwt.PyJWTError, KeyError, ValueError):
-        user = None
-    if user is None or not user.is_active:
+    user = _token_user(cred.credentials, db)
+    if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
     return user

@@ -89,8 +89,11 @@ const en = {
     footer: "Checklist editor for Biota Taiwanica",
   },
   web: {
-    button: "Publish to web", on: "Public", lead: "Put this checklist on the web as an illustrated guide anyone can read without an account.",
-    includes: "Made public: names, common names, descriptions, distribution, notes, picked photos and specimens, keys and literature.",
+    button: "Publish to web", on: "Public", lead: "Put this checklist on the web as an illustrated guide, readable without an account.",
+    access: "Who can read it", anyone: "Anyone", sinica: "Academia Sinica network only", onSinica: "Sinica only",
+    sinicaHint: "Readers must be on the Academia Sinica network or its VPN. You can read it anywhere while signed in.",
+    sinicaOnly: "Only for the Academia Sinica network", sinicaOnlyLead: "Connect from Academia Sinica or its VPN to read this checklist. If you are its author, sign in first.",
+    includes: "Shown on the pages: names, common names, descriptions, distribution, notes, picked photos and specimens, keys and literature.",
     live: "Later edits and TaiCOL syncs show on the pages right away.",
     unlicensed: "Photos without a CC licence, left off the pages: {{n}}",
     publish: "Publish", open: "Open page", copy: "Copy link", copied: "Copied", unpublish: "Unpublish",

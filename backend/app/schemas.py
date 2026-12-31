@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Optional
+from typing import Literal, Any, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -136,6 +136,7 @@ class PublicationSummary(ORM):
     status: str
     synced_at: Optional[datetime]
     published_at: Optional[datetime]
+    web_access: str
     updated_at: datetime
     n_items: int = 0
 
@@ -151,6 +152,10 @@ class PublicationPatch(BaseModel):
     title: Optional[str] = None
     author: Optional[str] = None
     status: Optional[str] = None
+
+
+class PublishIn(BaseModel):
+    access: Optional[Literal["anyone", "sinica"]] = None  # None keeps the current choice
 
 
 class ImportIn(BaseModel):

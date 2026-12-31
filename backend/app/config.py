@@ -1,4 +1,5 @@
 from functools import lru_cache
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from typing import Literal
 
 from pydantic import model_validator
@@ -40,6 +41,9 @@ class Settings(BaseSettings):
     taieol_token: str = ""
     inat_api: str = "https://api.inaturalist.org/v1"
 
+    # comma-separated networks that may read checklists published for Academia Sinica only
+    sinica_networks: str = "140.109.0.0/16"
+
     http_timeout: float = 20.0
     cache_ttl: int = 600
 
@@ -50,6 +54,15 @@ class Settings(BaseSettings):
                 "SECRET_KEY must be set to a random value of 32+ characters in production, "
                 "e.g. python -c 'import secrets; print(secrets.token_urlsafe(48))'")
         return self
+
+    @model_validator(mode="after")
+    def _check_networks(self):
+        self.sinica_network_list  # a typo should stop the start, not lock readers out
+        return self
+
+    @property
+    def sinica_network_list(self) -> list[IPv4Network | IPv6Network]:
+        return [ip_network(n.strip()) for n in self.sinica_networks.split(",") if n.strip()]
 
     @property
     def cors_list(self) -> list[str]:

@@ -89,8 +89,11 @@ const zh: Dict = {
     footer: "臺灣生物誌名錄編輯器",
   },
   web: {
-    button: "發布網頁", on: "已公開", lead: "把這份名錄發布成公開的圖鑑網頁，任何人不需登入即可瀏覽。",
-    includes: "會公開：學名、俗名、描述、分布、附註、已選的照片與標本、檢索表與文獻。",
+    button: "發布網頁", on: "已公開", lead: "把這份名錄發布成圖鑑網頁，讀者不需登入即可瀏覽。",
+    access: "誰可以瀏覽", anyone: "所有人", sinica: "僅限中研院網路", onSinica: "限中研院",
+    sinicaHint: "讀者須使用中研院網路或院內 VPN。你登入後在任何地方都能瀏覽。",
+    sinicaOnly: "此名錄僅限中研院網路瀏覽", sinicaOnlyLead: "請使用中研院網路或院內 VPN 連線。若你是作者，請先登入。",
+    includes: "網頁內容包括：學名、俗名、描述、分布、附註、已選的照片與標本、檢索表與文獻。",
     live: "之後的編修與 TaiCOL 同步會立即顯示在網頁上。",
     unlicensed: "{{n}} 張照片沒有 CC 授權，不會顯示在網頁上。",
     publish: "發布", open: "開啟網頁", copy: "複製連結", copied: "已複製", unpublish: "取消公開",

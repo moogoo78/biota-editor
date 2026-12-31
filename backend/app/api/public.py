@@ -7,9 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..auth import optional_user
 from ..db import get_db
 from ..export import SPECIES_RANK
-from ..models import Item, ItemImage, Publication
+from ..models import Item, ItemImage, Publication, User
+from ..network import from_sinica
 from ..schemas import ORM
 from ..sources import tbia
 from ..sources.http import UpstreamError
@@ -17,6 +19,8 @@ from ..text import strip_tags
 from .deps import RANKS, is_open_license, upstream
 
 router = APIRouter(prefix="/api/public", tags=["public"])
+
+SINICA_ONLY = "Only readable from the Academia Sinica network"
 
 
 class PublicImage(ORM):
@@ -104,10 +108,17 @@ class PublicItem(PublicCard):
     next: Optional[PublicCard] = None
 
 
-def _published(pub_id: int, db: Session = Depends(get_db)) -> Publication:
+def may_read(pub: Publication, sinica: bool, user: User | None) -> bool:
+    return pub.web_access == "anyone" or sinica or (user is not None and user.id == pub.user_id)
+
+
+def _published(pub_id: int, db: Session = Depends(get_db), sinica: bool = Depends(from_sinica),
+               user: User | None = Depends(optional_user)) -> Publication:
     pub = db.get(Publication, pub_id)
     if pub is None or pub.published_at is None:
         raise HTTPException(404, "Checklist not found")
+    if not may_read(pub, sinica, user):
+        raise HTTPException(403, SINICA_ONLY)
     return pub
 
 
@@ -176,12 +187,15 @@ def checklist_item(item_id: int, pub: Publication = Depends(_published)):
 
 
 @router.get("/items/{item_id}/specimen-media/{occurrence_id}")
-def specimen_media(item_id: int, occurrence_id: str, db: Session = Depends(get_db)):
+def specimen_media(item_id: int, occurrence_id: str, db: Session = Depends(get_db),
+                   sinica: bool = Depends(from_sinica), user: User | None = Depends(optional_user)):
     """Every image of a specimen cited on a published page; no other record is looked up."""
     item = db.get(Item, item_id)
     if (item is None or item.publication.published_at is None
             or occurrence_id not in {s.occurrence_id for s in item.specimens}):
         raise HTTPException(404, "Specimen not found")
+    if not may_read(item.publication, sinica, user):
+        raise HTTPException(403, SINICA_ONLY)
     try:
         return tbia.media(occurrence_id)
     except UpstreamError as e:

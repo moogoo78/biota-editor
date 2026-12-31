@@ -9,7 +9,7 @@ from ..ingest import (apply_namespace, import_namespace, set_literatures, source
                       source_literatures, source_order)
 from ..models import Item, Publication, PublicationLiterature, User, utcnow
 from ..schemas import (ImportIn, ImportOut, LiteratureIn, LiteratureOut, OrderIn, PublicationOut,
-                       PublicationPatch, PublicationSummary, RevertIn)
+                       PublicationPatch, PublicationSummary, PublishIn, RevertIn)
 from ..sources import taicol
 from ..sources.http import UpstreamError
 from .deps import get_pub, pub_out, pub_summary, upstream
@@ -105,8 +105,11 @@ def revert_publication(body: RevertIn, pub: Publication = Depends(get_pub), db: 
 
 
 @router.post("/publications/{pub_id}/publish", response_model=PublicationOut)
-def publish(pub: Publication = Depends(get_pub), db: Session = Depends(get_db)):
-    """Open the public pages (/checklist/{id}). They show the live checklist, not a copy."""
+def publish(body: PublishIn | None = None, pub: Publication = Depends(get_pub), db: Session = Depends(get_db)):
+    """Open the public pages (/checklist/{id}), or change who may read them. They show
+    the live checklist, not a copy."""
+    if body and body.access:
+        pub.web_access = body.access
     pub.published_at = pub.published_at or utcnow()
     db.commit()
     return pub_out(pub)

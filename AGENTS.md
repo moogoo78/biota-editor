@@ -64,6 +64,10 @@ after sign-in. Signed in, `/` lists publications and `/p/:pubId[/i/:itemId]` is 
 - **Public endpoints expose only reader-facing fields.** Add to the `Public*` schemas in
   `api/public.py`, never reuse editor schemas there. Images without an open licence stay out
   (`is_open_license`).
+- **Checklists limited to Academia Sinica** (`Publication.web_access`) are checked in the API, by
+  address (`network.py`, `SINICA_NETWORKS`). Every new `/api/public/*` endpoint must go through
+  `_published` or `may_read`. The address comes from `X-Forwarded-For`, so the proxy in front must
+  drop what clients send there, as Caddy does by default.
 - **ISLAND specimen search stays inside the checklist's kingdom.** It still keeps records with
   no kingdom (`tbia.py`).
 - **Passwords:** new hashes are bcrypt. Hashes imported from the old Biota app are werkzeug

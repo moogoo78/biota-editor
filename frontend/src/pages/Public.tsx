@@ -18,7 +18,7 @@ function usePublic<T>(path: string) {
   return useQuery({
     queryKey: ["public", path],
     queryFn: () => api.get<T>(`/public/checklists/${path}`),
-    retry: (n, e) => n < 1 && !(e instanceof ApiError && e.status === 404),
+    retry: (n, e) => n < 1 && !(e instanceof ApiError && [403, 404].includes(e.status)),
   });
 }
 
@@ -52,11 +52,13 @@ function Shell({ pubId, title, children }: { pubId?: number; title?: string; chi
 function Pending({ error }: { error: Error | null }) {
   const { t } = useTranslation();
   const missing = error instanceof ApiError && error.status === 404;
+  const sinicaOnly = error instanceof ApiError && error.status === 403;
   return (
     <Shell>
       <div className="pw-message">
         {!error ? <p className="muted">{t("common.loading")}</p>
           : missing ? <><h1>{t("web.notFound")}</h1><p className="muted">{t("web.notFoundLead")}</p></>
+          : sinicaOnly ? <><h1>{t("web.sinicaOnly")}</h1><p className="muted">{t("web.sinicaOnlyLead")}</p></>
           : <p>{t("web.failed")}</p>}
       </div>
     </Shell>

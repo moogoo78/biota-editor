@@ -41,9 +41,10 @@ export interface Item extends ItemSummary {
   search_names: string[];
 }
 
+export type WebAccess = "anyone" | "sinica";
 export interface PublicationSummary {
   id: number; namespace_id: number; title: string; author: string; status: string;
-  synced_at: string | null; published_at: string | null; updated_at: string; n_items: number;
+  synced_at: string | null; published_at: string | null; web_access: WebAccess; updated_at: string; n_items: number;
 }
 
 export type PubField = "title" | "author" | "literatures";

@@ -9,6 +9,11 @@ from .http import get_json
 KINGDOMS = {"Plantae": "植物界", "Animalia": "動物界", "Fungi": "真菌界", "Chromista": "原藻界",
             "Protozoa": "原生生物界", "Bacteria": "細菌界"}
 
+# The order the old Biota app went through counties when preselecting specimens
+COUNTY_ORDER = ("臺北市", "基隆市", "連江縣", "新北市", "宜蘭縣", "新竹縣", "新竹市", "桃園市", "苗栗縣",
+                "臺中市", "彰化縣", "南投縣", "嘉義縣", "嘉義市", "雲林縣", "臺南市", "高雄市", "澎湖縣",
+                "金門縣", "屏東縣", "臺東縣", "花蓮縣")
+
 PASS_FILTERS = ("county", "type_status", "basis_of_record", "dataset_name", "bio_group")
 
 

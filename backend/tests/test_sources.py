@@ -36,6 +36,38 @@ def test_tbia_candidates_by_names(client, auth, pub_id):
 
 
 @respx.mock
+def test_preselect_by_county(client, auth, pub_id):
+    def occurrences(request):
+        c = request.url.params["county"]
+        n = int(request.url.params["limit"])
+        return httpx.Response(200, json={"total": 9, "items": [
+            {"id": f"{c}-{i}", "county": c, "locality": c} for i in range(9)][:n]})
+    route = respx.get(f"{settings.tbia_api}/api/occurrences").mock(side_effect=occurrences)
+    respx.get(f"{settings.tbia_api}/api/occurrences/facets").mock(return_value=httpx.Response(200, json={
+        "county": [{"value": v, "count": 9} for v in ("花蓮縣", "南投縣", "", "臺北市", "宜蘭縣")]}))
+    it = _brev(client, auth, pub_id)
+    url = f"/api/items/{it['id']}/specimen-preselect"
+
+    def ids(**params):
+        r = client.get(url, headers=auth, params=params)
+        assert r.status_code == 200
+        return [x["id"] for x in r.json()["items"]]
+
+    # every county, in the fixed order, until the total is reached
+    assert ids() == ["臺北市-0", "臺北市-1", "宜蘭縣-0", "宜蘭縣-1", "南投縣-0", "南投縣-1"]
+    assert ids(county=["花蓮縣", "南投縣"], per_county=1) == ["南投縣-0", "花蓮縣-0"]
+    ids(county=["南投縣"], type_status=["Holotype"])
+    assert route.calls.last.request.url.params["type_status"] == "Holotype"
+
+    # what is already picked counts towards both limits and isn't suggested again
+    client.put(f"/api/items/{it['id']}/specimens", headers=auth,
+               json=[{"occurrence_id": "南投縣-0", "record": {"county": "南投縣"}}])
+    assert ids(county=["南投縣", "花蓮縣"], max_total=3) == ["南投縣-1", "花蓮縣-0"]
+    assert ids(max_total=1) == []
+    assert client.get(url, headers=auth, params={"per_county": 0}).status_code == 422
+
+
+@respx.mock
 def test_tbia_facets_follow_kingdom_setting(client, auth, pub_id, monkeypatch):
     from app.sources import inat, tbia
     assert tbia.KINGDOMS.keys() == inat.KINGDOMS.keys()

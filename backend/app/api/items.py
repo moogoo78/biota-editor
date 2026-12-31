@@ -73,11 +73,52 @@ def specimen_candidates(
         raise upstream(e)
     picked = {s.occurrence_id for s in item.specimens}
     for row in res.get("items", []):
-        row["picked"] = row.get("id") in picked
-        row["link"] = tbia.record_link(row.get("id"))
-        row["display_text"] = tbia.display_text(row)
+        _decorate(row, picked)
     res["names"] = [] if q else use
     return res
+
+
+def _decorate(row: dict, picked: set[str]) -> dict:
+    row["picked"] = row.get("id") in picked
+    row["link"] = tbia.record_link(row.get("id"))
+    row["display_text"] = tbia.display_text(row)
+    return row
+
+
+@router.get("/{item_id}/specimen-preselect")
+def specimen_preselect(
+    item: Item = Depends(get_item),
+    q: str | None = None,
+    names: list[str] = Query(default=[]),
+    county: list[str] = Query(default=[]),
+    type_status: list[str] = Query(default=[]),
+    dataset_name: list[str] = Query(default=[]),
+    has_media: bool = False,
+    per_county: int = Query(default=2, ge=1, le=5),
+    max_total: int = Query(default=6, ge=1, le=20),
+):
+    """Suggest specimens spread over counties (Biota's auto-select): the first
+    ``per_county`` of each county, in COUNTY_ORDER, until the item has
+    ``max_total``. No ``county`` means every county with records. Current picks
+    count towards both limits and are never dropped. Saves nothing."""
+    use = names or search_names(item)
+    picked = {s.occurrence_id for s in item.specimens}
+    rows: list[dict] = []
+    try:
+        counties = county or [f["value"] for f in tbia.facets(use, q).get("county") or []
+                              if f["value"] in tbia.COUNTY_ORDER]
+        rank = {c: n for n, c in enumerate(tbia.COUNTY_ORDER)}
+        for c in sorted(dict.fromkeys(counties), key=lambda c: rank.get(c, len(rank))):
+            want = min(per_county - sum(s.county == c for s in item.specimens),
+                       max_total - len(picked) - len(rows))
+            if want <= 0:
+                continue
+            res = tbia.search(use, q, _filters([c], type_status, dataset_name, has_media),
+                              limit=want + len(picked))
+            rows += [r for r in res.get("items", []) if r.get("id") not in picked][:want]
+    except UpstreamError as e:
+        raise upstream(e)
+    return {"items": [_decorate(r, picked) for r in rows]}
 
 
 @router.get("/{item_id}/specimen-media/{occurrence_id}", dependencies=[Depends(get_item)])

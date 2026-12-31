@@ -39,6 +39,8 @@ const en = {
     add: "Add", added: "Added", remove: "Remove", more: "Load more", county: "County", typeStatus: "Type status",
     dataset: "Dataset", hasMedia: "Has image", open: "Open in ISLAND", reset: "Reset text",
     upstreamDown: "Specimen API unreachable: {{msg}}", clearFilters: "Clear filters",
+    preselect: "Preselect by county", preselectHint: "Adds to your picks from the counties chosen above, or from all counties if none is chosen. Nothing is removed.",
+    perCounty: "Per county", maxTotal: "Max total", preselected: "Added {{n}} specimens.", preselectNone: "Nothing to add: the limits are reached or no records match.",
     titleRefs: "Cited in title", titleSummary: "{{n}} cited · {{found}} found · {{missing}} missing",
     found: "Found in ISLAND", missing: "Not found in ISLAND", ambiguous: "{{n}} records match in ISLAND", missingShort: "not found", dragHint: "Drag to reorder; text is editable",
   },

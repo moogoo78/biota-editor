@@ -347,6 +347,7 @@ table.occ td i, .title-ref-group i { font-family: var(--serif); }
 .ref-missing .ref-status { color: inherit; }
 .facets { display: grid; gap: 10px; padding: 16px; background: var(--surface-page); border-radius: var(--radius-action); }
 .facet { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: start; }
+.preselect { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border-neutral-middle); }
 .facet-label { font-size: var(--fs-2); line-height: var(--lh-2); font-weight: 700; color: var(--text-middle); padding-top: 6px; }
 
 /* Table: header on gray, row dividers only, no zebra / vertical lines */

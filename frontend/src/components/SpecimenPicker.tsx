@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { Facets, Item, Occurrence, OccurrencePage, Specimen } from "../api/types";
 import { SortableList } from "./Sortable";
@@ -10,6 +10,7 @@ import { SpecimenThumb, SpecimenViewer } from "./SpecimenMedia";
 import { useItemSave } from "./useItemSave";
 
 const PAGE = 50;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 type FacetKey = "county" | "type_status" | "dataset_name";
 const FACETS: [FacetKey, string][] = [["county", "spec.county"], ["type_status", "spec.typeStatus"], ["dataset_name", "spec.dataset"]];
 
@@ -25,6 +26,11 @@ const occLabel = (o: Occurrence) => [
   o.scientific_name, [o.recorded_by, o.record_number].filter(Boolean).join(" "),
   [o.institution_code, o.catalog_number].filter(Boolean).join(" "),
 ].filter(Boolean).join(" · ");
+
+const fromOcc = (o: Occurrence): Pick => ({
+  occurrence_id: o.id, display_text: o.display_text, record: o, link: o.link,
+  label: [o.scientific_name, o.county, o.standard_date, o.type_status].filter(Boolean).join(" · "),
+});
 
 const fromSaved = (s: Specimen): Pick => ({
   occurrence_id: s.occurrence_id, display_text: s.display_text, record: {}, link: s.link,
@@ -79,11 +85,18 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
   const pickedIds = new Set(picks.map((p) => p.occurrence_id));
   const toggle = (o: Occurrence) => {
     if (pickedIds.has(o.id)) commit(picks.filter((p) => p.occurrence_id !== o.id));
-    else commit([...picks, {
-      occurrence_id: o.id, display_text: o.display_text, record: o, link: o.link,
-      label: [o.scientific_name, o.county, o.standard_date, o.type_status].filter(Boolean).join(" · "),
-    }]);
+    else commit([...picks, fromOcc(o)]);
   };
+
+  const [perCounty, setPerCounty] = useState(2);
+  const [maxTotal, setMaxTotal] = useState(6);
+  const preselect = useMutation({
+    mutationFn: (itemId: number) => api.get<{ items: Occurrence[] }>(`/items/${itemId}/specimen-preselect`,
+      { ...params, per_county: perCounty, max_total: maxTotal }),
+    // the author may have moved on to another name while this was loading
+    onSuccess: ({ items }, itemId) => { if (itemId === item.id && items.length) commit([...picks, ...items.map(fromOcc)]); },
+  });
+  useEffect(() => preselect.reset(), [item.id]); // eslint-disable-line
   const toggleFacet = (k: FacetKey, v: string) =>
     setSel({ ...sel, [k]: sel[k].includes(v) ? sel[k].filter((x) => x !== v) : [...sel[k], v] });
 
@@ -153,7 +166,7 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
               <div key={k} className="facet">
                 <span className="facet-label">{t(label)}</span>
                 <div className="chips">
-                  {facets.data[k].slice(0, 12).map((f) => (
+                  {(k === "county" ? facets.data[k] : facets.data[k].slice(0, 12)).map((f) => (
                     <button key={f.value} className={`chip small ${sel[k].includes(f.value) ? "on" : ""}`} onClick={() => toggleFacet(k, f.value)}>
                       {f.value} <span className="muted">{f.count}</span>
                     </button>
@@ -163,6 +176,29 @@ export default function SpecimenPicker({ item, pubId }: { item: Item; pubId: num
             ) : null))}
             <label className="small row gap"><input type="checkbox" checked={hasMedia} onChange={(e) => setHasMedia(e.target.checked)} /> {t("spec.hasMedia")}</label>
             {anyFilter && <button className="link small" onClick={() => { setSel({ county: [], type_status: [], dataset_name: [] }); setHasMedia(false); }}>{t("spec.clearFilters")}</button>}
+            {facets.data.county?.length > 0 && (
+              <div className="preselect">
+                <div className="row gap wrap">
+                  <label className="row gap">{t("spec.perCounty")}
+                    <select value={perCounty} onChange={(e) => setPerCounty(+e.target.value)}>
+                      {range(5).map((n) => <option key={n}>{n}</option>)}
+                    </select>
+                  </label>
+                  <label className="row gap">{t("spec.maxTotal")}
+                    <select value={maxTotal} onChange={(e) => setMaxTotal(+e.target.value)}>
+                      {range(20).map((n) => <option key={n}>{n}</option>)}
+                    </select>
+                  </label>
+                  <button className="btn" disabled={preselect.isPending || save.isPending} onClick={() => preselect.mutate(item.id)}>
+                    {preselect.isPending ? t("common.loading") : t("spec.preselect")}
+                  </button>
+                  <span className="small" role="status">{preselect.data && (preselect.data.items.length
+                    ? t("spec.preselected", { n: preselect.data.items.length }) : t("spec.preselectNone"))}</span>
+                </div>
+                <div className="muted small">{t("spec.preselectHint")}</div>
+                {preselect.error && <div className="error small">{(preselect.error as Error).message}</div>}
+              </div>
+            )}
           </div>
         )}
 

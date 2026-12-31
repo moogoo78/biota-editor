@@ -28,7 +28,6 @@ export default function TopBar() {
   return (
     <header className="topbar">
       <Link to="/" className="brand" aria-label={t("app.name")}><Logo /></Link>
-      <span className="muted small hide-sm">{t("app.tagline")}</span>
       <div className="spacer" />
       <div className="popover-wrap">
         <button className="btn ghost icon-btn" onClick={() => setOpen(!open)} aria-expanded={open}
